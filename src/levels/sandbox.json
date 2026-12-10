@@ -21,15 +21,10 @@
   ],
   "slots": [
     { "id": "floor", "kind": "floor", "position": [0, 0.1, 0] },
-    { "id": "wall-front", "kind": "wall-long", "position": [0, 1.2, 1.425], "restsOn": ["floor"] },
-    { "id": "wall-back", "kind": "wall-long", "position": [0, 1.2, -1.425], "restsOn": ["floor"] },
-    { "id": "wall-left", "kind": "wall-short", "position": [-1.425, 1.2, 0], "rotation": [0, 90, 0], "restsOn": ["floor"] },
-    { "id": "wall-right", "kind": "wall-short", "position": [1.425, 1.2, 0], "rotation": [0, 90, 0], "restsOn": ["floor"] },
-    {
-      "id": "roof",
-      "kind": "roof",
-      "position": [0, 2.275, 0],
-      "restsOn": ["wall-front", "wall-back", "wall-left", "wall-right"]
-    }
+    { "id": "wall-front", "kind": "wall-long", "position": [0, 1.2, 1.425] },
+    { "id": "wall-back", "kind": "wall-long", "position": [0, 1.2, -1.425] },
+    { "id": "wall-left", "kind": "wall-short", "position": [-1.425, 1.2, 0], "rotation": [0, 90, 0] },
+    { "id": "wall-right", "kind": "wall-short", "position": [1.425, 1.2, 0], "rotation": [0, 90, 0] },
+    { "id": "roof", "kind": "roof", "position": [0, 2.275, 0] }
   ]
 }

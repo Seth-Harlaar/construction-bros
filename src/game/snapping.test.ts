@@ -60,7 +60,7 @@ describe("findSnapSlot", () => {
   const near: Vec3 = [1.2, 0.2, 0.6];
   const slots: SlotDef[] = [
     { id: "floor", kind: "floor", position: [0, 0.1, 0] },
-    { id: "wall", kind: "wall", position: [0, 1.2, 1.4], restsOn: ["floor"] },
+    { id: "wall", kind: "wall", position: [0, 1.2, 1.4] },
   ];
   const upright = new THREE.Quaternion();
 
@@ -78,10 +78,9 @@ describe("findSnapSlot", () => {
     expect(findSnapSlot("floor", near, new THREE.Vector3(0, 0.1, 0), eulerDegrees([0, 50, 0]), slots, () => false)).toBeNull();
   });
 
-  it("waits until everything the slot rests on is placed", () => {
+  it("fills slots in any order", () => {
     const atWall = new THREE.Vector3(0, 1.2, 1.4);
-    expect(findSnapSlot("wall", near, atWall, upright, slots, () => false)).toBeNull();
-    expect(findSnapSlot("wall", near, atWall, upright, slots, (id) => id === "floor")?.slot.id).toBe("wall");
+    expect(findSnapSlot("wall", near, atWall, upright, slots, () => false)?.slot.id).toBe("wall");
   });
 
   it("snaps upside down, keeping the way round it arrived", () => {

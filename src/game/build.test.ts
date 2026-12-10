@@ -139,7 +139,7 @@ describe("snapped pieces stay put", () => {
     return sim;
   }
 
-  it("stays in place even when what it rests on is taken away", () => {
+  it("stays in place even when what's under it is taken away", () => {
     const sim = floorAndWall();
     const floor = sim.pieces.get("F1")!;
     const wall = sim.pieces.get("W1")!;
@@ -177,14 +177,22 @@ describe("snapped pieces stay put", () => {
 });
 
 describe("building the sandbox shed", () => {
-  it("won't snap a wall before the floor is down", () => {
+  it("builds in any order: roof first, then walls, floor last", () => {
     const sim = new Sim(sandbox);
-    dropNear(sim, sim.pieces.get("W1")!, "wall-front");
-    run(sim, 1);
-    expect(sim.pieces.get("W1")!.state).toBe("loose");
+    const order: [string, string][] = [
+      ["R1", "roof"],
+      ["W3", "wall-left"],
+      ["W1", "wall-front"],
+      ["F1", "floor"],
+    ];
+    for (const [pieceId, slotId] of order) {
+      dropNear(sim, sim.pieces.get(pieceId)!, slotId);
+      run(sim, 0.5);
+      expect(sim.pieces.get(pieceId)!.slotId, `${pieceId} should snap into ${slotId}`).toBe(slotId);
+    }
   });
 
-  it("snaps every piece in build order and the shed stays standing", () => {
+  it("snaps every piece and the shed stays standing", () => {
     const sim = new Sim(sandbox);
     const order: [string, string][] = [
       ["F1", "floor"],

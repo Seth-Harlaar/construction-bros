@@ -36,8 +36,6 @@ export interface SlotDef {
   kind: string;
   position: Vec3;
   rotation?: Vec3;
-  /** Slots that must be filled before this one accepts a piece (walls rest on floors, etc.). */
-  restsOn?: string[];
 }
 
 export interface LevelData {

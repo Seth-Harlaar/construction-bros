@@ -36,11 +36,11 @@ Progress tracker, grouped by area. Checked items are done and committed. Design 
 - [ ] Grabbing and dragging other players
 
 ## Building
-- [x] Level format (JSON): piece kinds, pieces, slots, build order
+- [x] Level format (JSON): piece kinds, pieces, slots
 - [x] Pieces with stamped labels (e.g. W3)
 - [x] Weight classes (light / medium / heavy)
 - [x] Snap into a slot when released close enough and lined up
-- [x] Support rules: a slot only accepts a piece once what it rests on is placed
+- [x] ~~Support rules: a slot only accepts a piece once what it rests on is placed~~ (dropped: build in any order)
 - [x] Ghost outlines for empty slots (per-level toggle)
 - [x] Hold E to lock a snapped piece (faster with more players)
 - [x] Hold E on a locked piece to pry it loose
@@ -50,7 +50,6 @@ Progress tracker, grouped by area. Checked items are done and committed. Design 
 - [x] Pieces snap any way round that fills the same space: flipped, back to front, square panels turned, cubes on any face (35° tolerance)
 - [x] Snapped pieces stay put (even without support) until a player pulls them out or another piece knocks them out
 - [x] Hands released by a snap don't re-grab until the button is let go; a pulled-out piece won't re-snap until moved clear
-- [x] Ghosts show whether a slot is ready (blue) or waiting on what it rests on (orange)
 - [ ] Snap/lock feedback tuned for ragdoll carrying
 
 ## Drawings

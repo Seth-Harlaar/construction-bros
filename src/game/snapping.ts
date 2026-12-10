@@ -92,8 +92,8 @@ export interface SnapTarget {
 }
 
 /**
- * The nearest slot this piece can snap into: same kind, empty, everything it rests on already placed,
- * within snapping distance, and lined up with any orientation that fits.
+ * The nearest slot this piece can snap into: same kind, empty, within snapping distance, and lined up
+ * with any orientation that fits. Slots can be filled in any order.
  */
 export function findSnapSlot(
   kind: string,
@@ -108,7 +108,6 @@ export function findSnapSlot(
   let bestDistance = Infinity;
   for (const slot of slots) {
     if (slot.kind !== kind || isFilled(slot.id)) continue;
-    if (!(slot.restsOn ?? []).every(isFilled)) continue;
     const target = slotTransform(slot);
     const distance = position.distanceTo(target.position);
     if (distance > maxDistance || distance >= bestDistance) continue;

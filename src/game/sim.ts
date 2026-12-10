@@ -163,12 +163,6 @@ export class Sim {
     this.tick++;
   }
 
-  /** Whether a slot can take a piece now: empty, and everything it rests on is placed. */
-  slotReady(slotId: string): boolean {
-    const slot = this.slots.get(slotId)!;
-    return !this.pieceInSlot(slotId) && (slot.restsOn ?? []).every((id) => !!this.pieceInSlot(id));
-  }
-
   /** Slots filled, and the completion score: locked pieces count fully, snapped ones half. */
   progressSummary(): { total: number; snapped: number; locked: number; completion: number } {
     let snapped = 0;

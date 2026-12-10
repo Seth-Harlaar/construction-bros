@@ -31,7 +31,7 @@ Recommended stack for the design in [overview.md](overview.md). The game must be
   - **Ragdolls**: Built from bodies connected by joints.
   - **Sleeping bodies**: Pieces at rest cost nothing to simulate and don't need to be sent over the network.
 - **Locked pieces** switch from dynamic to fixed bodies.
-- **Snapping** is our own game logic, not a physics feature. On release, check the distance and angle to the piece's target slot. If it's within tolerance and the support rule passes, teleport the piece into the slot and make it kinematic or fixed.
+- **Snapping** is our own game logic, not a physics feature. On release, check the distance and angle to the piece's target slot. If it's within tolerance, teleport the piece into the slot and make it kinematic or fixed.
 - Use the `-compat` package. It inlines the WASM file, so Vite needs no extra setup.
 
 ## Networking: WebRTC + PeerJS
@@ -62,7 +62,7 @@ Recommended stack for the design in [overview.md](overview.md). The game must be
 ## Level Data
 - Each level is a JSON file listing:
   - **Pieces**: Type, label (`B12`), weight class, mesh and spawn position in the yard.
-  - **Slots**: Target transform, which pieces it accepts and what it rests on (for the support rule).
+  - **Slots**: Target transform and which kind of piece it accepts.
   - **Metadata**: Drawing sheets, ghost outlines on/off, suggested time limit.
 - **Drawings are generated, not hand-drawn.** Render the finished building from the level data with an orthographic Three.js camera (a plan view and elevations), using a blueprint-style shader and part labels on top. Every level then gets accurate drawings at no extra cost.
 
