@@ -14,12 +14,16 @@ export const DT = 1 / TICK_RATE;
 const CHEST_HEIGHT = 1.2;
 /** How far the aim ray looks from the camera. Hits still have to be within GRIP_REACH of the player. */
 const AIM_RAY_LENGTH = 15;
+/** Seconds of hammering for one player to lock a snapped piece. More players hammer faster. */
+export const LOCK_SECONDS = 5;
+/** Seconds of prying for one player to unlock a locked piece. */
+export const UNLOCK_SECONDS = 8;
 /** After the last carrier lets go, a piece keeps checking for a slot while it settles. */
 const SNAP_WINDOW_TICKS = TICK_RATE;
 
 /** Things that happened during a tick, for sounds and effects (and later, for sending to clients). */
 export interface SimEvent {
-  type: "snap" | "unsnap";
+  type: "snap" | "unsnap" | "lock" | "unlock";
   pieceId: string;
   slotId: string;
 }
@@ -37,6 +41,8 @@ export interface SimPlayer {
   aim: Aim | null;
   grip: Grip | null;
   wasGrabbing: boolean;
+  /** Set when this player finishes locking or unlocking, so holding E doesn't immediately undo it. */
+  interactSpent: boolean;
 }
 
 /**
@@ -78,6 +84,7 @@ export class Sim {
       aim: null,
       grip: null,
       wasGrabbing: false,
+      interactSpent: false,
     };
     this.players.set(id, player);
     return player;
@@ -128,9 +135,22 @@ export class Sim {
       if (!grip.apply(target, carriers.get(grip.piece)!, player.input.rotate, DT)) this.release(player);
     }
 
+    this.updateLocking();
     this.world.step();
     this.updateSnapping(carriers);
     this.tick++;
+  }
+
+  /** Slots filled, and the completion score: locked pieces count fully, snapped ones half. */
+  progressSummary(): { total: number; snapped: number; locked: number; completion: number } {
+    let snapped = 0;
+    let locked = 0;
+    for (const piece of this.pieces.values()) {
+      if (piece.state === "snapped") snapped++;
+      else if (piece.state === "locked") locked++;
+    }
+    const total = this.slots.size;
+    return { total, snapped, locked, completion: total ? (locked + snapped / 2) / total : 0 };
   }
 
   /** Events since the last call. */
@@ -138,6 +158,44 @@ export class Sim {
     const events = this.events;
     this.events = [];
     return events;
+  }
+
+  /** Players holding E on a snapped piece hammer it locked; on a locked piece they pry it loose. */
+  private updateLocking(): void {
+    const workers = new Map<Piece, SimPlayer[]>();
+    for (const player of this.players.values()) {
+      if (!player.input.interact) player.interactSpent = false;
+      const piece = player.aim?.piece;
+      if (!player.input.interact || player.interactSpent || !piece || piece.state === "loose") continue;
+      workers.set(piece, [...(workers.get(piece) ?? []), player]);
+    }
+    for (const [piece, players] of workers) {
+      const seconds = piece.state === "snapped" ? LOCK_SECONDS : UNLOCK_SECONDS;
+      piece.progress += (players.length * DT) / seconds;
+      if (piece.progress < 1) continue;
+      if (piece.state === "snapped") this.lock(piece);
+      else this.unlock(piece);
+      for (const player of players) player.interactSpent = true;
+    }
+  }
+
+  private lock(piece: Piece): void {
+    const slot = this.slots.get(piece.slotId!)!;
+    // Release anyone carrying it; locked pieces can't be held.
+    for (const player of this.players.values()) if (player.grip?.piece === piece) player.grip = null;
+    this.placeInSlot(piece, slot);
+    piece.body.setBodyType(RAPIER.RigidBodyType.Fixed, true);
+    piece.body.setAngularDamping(LOOSE_ANGULAR_DAMPING);
+    piece.state = "locked";
+    piece.progress = 0;
+    this.events.push({ type: "lock", pieceId: piece.id, slotId: slot.id });
+  }
+
+  private unlock(piece: Piece): void {
+    piece.body.setBodyType(RAPIER.RigidBodyType.Dynamic, true);
+    piece.state = "snapped";
+    piece.progress = 0;
+    this.events.push({ type: "unlock", pieceId: piece.id, slotId: piece.slotId! });
   }
 
   private updateSnapping(carriers: Map<Piece, number>): void {
@@ -151,6 +209,7 @@ export class Sim {
         if (knockedOut(position, rotation, slot)) {
           piece.state = "loose";
           piece.slotId = null;
+          piece.progress = 0;
           this.events.push({ type: "unsnap", pieceId: piece.id, slotId: slot.id });
         }
         continue;
@@ -163,14 +222,19 @@ export class Sim {
     }
   }
 
-  private snapInto(piece: Piece, slot: SlotDef): void {
+  private placeInSlot(piece: Piece, slot: SlotDef): void {
     const { position, quaternion } = slotTransform(slot);
     const body = piece.body;
     body.setTranslation(position, true);
     body.setRotation(quaternion, true);
     body.setLinvel({ x: 0, y: 0, z: 0 }, true);
     body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+  }
+
+  private snapInto(piece: Piece, slot: SlotDef): void {
+    this.placeInSlot(piece, slot);
     piece.state = "snapped";
+    piece.progress = 0;
     piece.slotId = slot.id;
     piece.releasedTick = null;
     this.events.push({ type: "snap", pieceId: piece.id, slotId: slot.id });

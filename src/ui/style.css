@@ -26,3 +26,85 @@ body {
   box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.6);
   pointer-events: none;
 }
+
+.hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+  font-size: 15px;
+}
+
+.hud-status {
+  position: absolute;
+  top: 12px;
+  left: 16px;
+  font-weight: 600;
+}
+
+.hud-prompt {
+  position: absolute;
+  top: calc(50% + 24px);
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+}
+
+.hud-prompt[hidden],
+.hud-bar[hidden],
+.hud-overlay[hidden] {
+  display: none;
+}
+
+.hud-bar {
+  width: 180px;
+  height: 8px;
+  margin: 6px auto 0;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+}
+
+.hud-bar-fill {
+  height: 100%;
+  background: #f2b134;
+}
+
+.hud-bar.unlock .hud-bar-fill {
+  background: #e0604a;
+}
+
+.hud-help {
+  position: absolute;
+  bottom: 12px;
+  left: 16px;
+  font-size: 13px;
+  line-height: 1.5;
+  opacity: 0.85;
+}
+
+.hud-overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(20, 30, 40, 0.35);
+}
+
+.hud-overlay-card {
+  padding: 20px 36px;
+  border-radius: 10px;
+  background: rgba(20, 30, 40, 0.75);
+  text-align: center;
+}
+
+.hud-overlay-card h1 {
+  margin: 0 0 6px;
+  font-size: 26px;
+}
+
+.hud-overlay-card p {
+  margin: 0;
+  opacity: 0.85;
+}

@@ -4,6 +4,8 @@ import type { Sim, SimEvent } from "../game/sim";
 import { createGhostMesh, createPieceMesh } from "./pieces";
 
 const FLASH_MS = 400;
+const WHITE = new THREE.Color(0xffffff);
+const LOCKED_TINT = new THREE.Color(0xb8c4d0);
 
 /** Draws the Sim. Reads state only; never changes it. */
 export class GameView {
@@ -106,6 +108,8 @@ export class GameView {
       const mesh = this.pieceMeshes.get(piece.id)!;
       piece.position(mesh.position);
       piece.rotation(mesh.quaternion);
+      const tint = piece.state === "locked" ? LOCKED_TINT : WHITE;
+      for (const m of mesh.material as THREE.MeshStandardMaterial[]) m.color.copy(tint);
     }
     for (const [slotId, ghost] of this.ghostMeshes) ghost.visible = !this.sim.pieceInSlot(slotId);
 

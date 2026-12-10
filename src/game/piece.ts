@@ -20,6 +20,8 @@ export class Piece {
   slotId: string | null = null;
   /** Tick when the last carrier let go, while the piece may still snap. */
   releasedTick: number | null = null;
+  /** 0 to 1 towards locking (if snapped) or unlocking (if locked). Resets whenever the state changes. */
+  progress = 0;
 
   constructor(
     world: RAPIER.World,

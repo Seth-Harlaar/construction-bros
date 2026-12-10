@@ -4,6 +4,7 @@ import { DT, Sim } from "./game/sim";
 import { sandbox } from "./levels";
 import { GameView } from "./render/view";
 import { Controls } from "./ui/controls";
+import { Hud } from "./ui/hud";
 
 await RAPIER.init();
 
@@ -14,6 +15,7 @@ sim.addPlayer(LOCAL_ID, new THREE.Vector3(0, 0, 6));
 
 const view = new GameView(document.getElementById("app")!, sim, LOCAL_ID);
 const controls = new Controls(view.renderer.domElement);
+const hud = new Hud(sim, LOCAL_ID, () => controls.locked);
 
 // Fixed-step simulation, rendered as fast as the browser allows.
 let last = performance.now();
@@ -28,4 +30,5 @@ view.renderer.setAnimationLoop((now) => {
   }
   view.handleEvents(sim.drainEvents());
   view.render();
+  hud.update();
 });
