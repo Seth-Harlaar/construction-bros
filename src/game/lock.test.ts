@@ -20,7 +20,7 @@ function floorPlaced(playerCount: number): { sim: Sim; players: SimPlayer[] } {
   floor.body.setTranslation({ x: 0, y: 0.25, z: 0 }, true);
   floor.releasedTick = sim.tick;
   const players = Array.from({ length: playerCount }, (_, i) =>
-    sim.addPlayer(`p${i}`, new THREE.Vector3(-0.6 + i * 1.2, 0, 2.6)),
+    sim.addPlayer(`p${i}`, new THREE.Vector3(-0.6 + i * 0.75, 0, 2.6)),
   );
   run(sim, 1);
   expect(floor.state).toBe("snapped");
