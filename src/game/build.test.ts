@@ -1,6 +1,8 @@
 import RAPIER from "@dimforge/rapier3d-compat";
+import * as THREE from "three";
 import { beforeAll, describe, expect, it } from "vitest";
 import { sandbox } from "../levels";
+import { emptyInput } from "./input";
 import { eulerDegrees, type Piece } from "./piece";
 import { Sim, TICK_RATE } from "./sim";
 
@@ -35,6 +37,23 @@ describe("snapping loose pieces", () => {
     floor.body.setLinvel({ x: 4.5, y: 0, z: 0 }, true);
     run(sim, 2);
     expect(floor.slotId).toBe("floor");
+  });
+
+  it("snaps the floor while a player is pushing it in by hand, and the hands let go", () => {
+    const sim = new Sim(sandbox);
+    const floor = sim.pieces.get("F1")!;
+    floor.body.setTranslation({ x: 0, y: 0.1, z: 2.5 }, true);
+    floor.body.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
+    const player = sim.addPlayer("p", new THREE.Vector3(0, 0.2, 4.6));
+    run(sim, 1);
+    // Bend down to the near edge and grab it with both hands, then walk it towards the slot.
+    sim.setInput("p", { ...emptyInput(), pitch: -1.2, grabLeft: true, grabRight: true });
+    run(sim, 1.5);
+    expect(sim.heldBy(player).map((p) => p.id)).toEqual(["F1"]);
+    sim.setInput("p", { ...emptyInput(), pitch: -0.6, grabLeft: true, grabRight: true, moveZ: 1 });
+    run(sim, 2);
+    expect(floor.slotId).toBe("floor");
+    expect(sim.heldBy(player)).toEqual([]);
   });
 
   it("doesn't snap a knocked-out piece straight back in", () => {

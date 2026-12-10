@@ -5,7 +5,7 @@ import { cameraPose } from "./camera";
 import { emptyInput, type PlayerInput } from "./input";
 import type { LevelData, SlotDef } from "./level";
 import { Piece } from "./piece";
-import { findSnapSlot, knockedOut, slotTransform } from "./snapping";
+import { findSnapSlot, knockedOut, slotTransform, snapDistance } from "./snapping";
 
 export const TICK_RATE = 60;
 export const DT = 1 / TICK_RATE;
@@ -232,13 +232,24 @@ export class Sim {
         continue;
       }
 
-      // Any loose piece nobody is holding snaps once it is in place: dropped, pushed or slid there.
-      if (piece.state !== "loose" || carriers.has(piece)) continue;
+      // Any loose piece snaps once it is in place: carried, dropped, pushed or slid there.
+      if (piece.state !== "loose") continue;
       if (this.tick - piece.unsnappedTick < RESNAP_DELAY_TICKS) continue;
       const v = piece.body.linvel();
       if (Math.hypot(v.x, v.y, v.z) > SNAP_MAX_SPEED) continue;
-      const slot = findSnapSlot(piece.def.kind, position, rotation, this.slots.values(), isFilled);
-      if (slot) this.snapInto(piece, slot);
+      const slot = findSnapSlot(piece.def.kind, snapDistance(piece.kind.size), position, rotation, this.slots.values(), isFilled);
+      if (!slot) continue;
+      // Hands holding it let go as it clicks in, or they'd drag it straight back out.
+      if (carriers.has(piece)) this.releaseHandsOn(piece);
+      this.snapInto(piece, slot);
+    }
+  }
+
+  private releaseHandsOn(piece: Piece): void {
+    for (const player of this.players.values()) {
+      for (const hand of Object.values(player.ragdoll.hands)) {
+        if (hand.hold?.body.handle === piece.body.handle) player.ragdoll.release(hand.side);
+      }
     }
   }
 

@@ -47,7 +47,8 @@ Progress tracker, grouped by area. Checked items are done and committed. Design 
 - [x] Hold E to lock a snapped piece (faster with more players)
 - [x] Hold E on a locked piece to pry it loose
 - [x] Interchangeable pieces of the same kind
-- [x] Snapping works for pieces dropped, pushed or slid into place (not just on release)
+- [x] Snapping works for pieces carried, dropped, pushed or slid into place; held pieces snap and the hands let go
+- [x] Snap distance scales with piece size (half its longest side, minimum 0.6 m)
 - [x] Ghosts show whether a slot is ready (blue) or waiting on what it rests on (orange)
 - [ ] Snap/lock feedback tuned for ragdoll carrying
 
