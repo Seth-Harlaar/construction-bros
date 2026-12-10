@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { cameraPose } from "../game/camera";
 import type { Sim } from "../game/sim";
+import { createGhostMesh, createPieceMesh } from "./pieces";
 
 /** Draws the Sim. Reads state only; never changes it. */
 export class GameView {
@@ -8,6 +9,8 @@ export class GameView {
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(65, 1, 0.1, 500);
   private readonly playerMeshes = new Map<string, THREE.Object3D>();
+  private readonly pieceMeshes = new Map<string, THREE.Mesh>();
+  private readonly ghostMeshes = new Map<string, THREE.Mesh>();
   private readonly feet = new THREE.Vector3();
 
   constructor(container: HTMLElement, private readonly sim: Sim, private readonly localPlayerId: string) {
@@ -33,6 +36,19 @@ export class GameView {
     );
     ground.receiveShadow = true;
     this.scene.add(ground);
+
+    for (const piece of sim.pieces.values()) {
+      const mesh = createPieceMesh(piece);
+      this.pieceMeshes.set(piece.id, mesh);
+      this.scene.add(mesh);
+    }
+    if (sim.level.ghosts) {
+      for (const slot of sim.slots.values()) {
+        const ghost = createGhostMesh(slot, sim.level.kinds[slot.kind]);
+        this.ghostMeshes.set(slot.id, ghost);
+        this.scene.add(ghost);
+      }
+    }
 
     this.resize();
     window.addEventListener("resize", () => this.resize());
@@ -63,6 +79,13 @@ export class GameView {
   }
 
   render(): void {
+    for (const piece of this.sim.pieces.values()) {
+      const mesh = this.pieceMeshes.get(piece.id)!;
+      piece.position(mesh.position);
+      piece.rotation(mesh.quaternion);
+    }
+    for (const [slotId, ghost] of this.ghostMeshes) ghost.visible = !this.sim.pieceInSlot(slotId);
+
     for (const player of this.sim.players.values()) {
       const mesh = this.playerMesh(player.id);
       player.body.feet(mesh.position);

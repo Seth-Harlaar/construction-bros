@@ -2,7 +2,10 @@ import RAPIER from "@dimforge/rapier3d-compat";
 import * as THREE from "three";
 import { beforeAll, describe, expect, it } from "vitest";
 import { emptyInput } from "./input";
+import type { LevelData } from "./level";
 import { Sim, TICK_RATE } from "./sim";
+
+const EMPTY_LEVEL: LevelData = { name: "empty", ghosts: false, kinds: {}, pieces: [], slots: [] };
 
 beforeAll(async () => {
   await RAPIER.init();
@@ -14,7 +17,7 @@ function run(sim: Sim, seconds: number): void {
 
 describe("player movement", () => {
   it("falls onto the ground and stays there", () => {
-    const sim = new Sim();
+    const sim = new Sim(EMPTY_LEVEL);
     const player = sim.addPlayer("p", new THREE.Vector3(0, 3, 0));
     run(sim, 2);
     expect(player.body.feet().y).toBeCloseTo(0, 1);
@@ -22,7 +25,7 @@ describe("player movement", () => {
   });
 
   it("walks in the direction it is facing", () => {
-    const sim = new Sim();
+    const sim = new Sim(EMPTY_LEVEL);
     const player = sim.addPlayer("p", new THREE.Vector3(0, 0, 0));
     run(sim, 0.5);
     // Yaw 0 faces -Z.
@@ -34,7 +37,7 @@ describe("player movement", () => {
   });
 
   it("jumps and lands", () => {
-    const sim = new Sim();
+    const sim = new Sim(EMPTY_LEVEL);
     const player = sim.addPlayer("p", new THREE.Vector3(0, 0, 0));
     run(sim, 0.5);
     sim.setInput("p", { ...emptyInput(), jump: true });

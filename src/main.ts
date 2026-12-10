@@ -1,6 +1,7 @@
 import RAPIER from "@dimforge/rapier3d-compat";
 import * as THREE from "three";
 import { DT, Sim } from "./game/sim";
+import { sandbox } from "./levels";
 import { GameView } from "./render/view";
 import { Controls } from "./ui/controls";
 
@@ -8,7 +9,7 @@ await RAPIER.init();
 
 const LOCAL_ID = "local";
 
-const sim = new Sim();
+const sim = new Sim(sandbox);
 sim.addPlayer(LOCAL_ID, new THREE.Vector3(0, 0, 6));
 
 const view = new GameView(document.getElementById("app")!, sim, LOCAL_ID);
