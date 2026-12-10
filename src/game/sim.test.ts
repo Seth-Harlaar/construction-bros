@@ -31,7 +31,7 @@ describe("ragdoll player", () => {
     expect(ragdoll.grounded).toBe(true);
     expect(ragdoll.feet().y).toBeCloseTo(0, 1);
     expect(tilt(ragdoll.part("chest").body)).toBeLessThan(0.15);
-    expect(ragdoll.part("head").body.translation().y).toBeGreaterThan(1.7);
+    expect(ragdoll.part("head").body.translation().y).toBeGreaterThan(1.25);
   });
 
   it("walks in the direction it is facing", () => {
@@ -111,7 +111,7 @@ describe("ragdoll player", () => {
     sim.setInput("p", { ...emptyInput(), pitch: 0 });
     run(sim, 1.5);
     expect(tilt(player.ragdoll.part("chest").body)).toBeLessThan(0.2);
-    expect(player.ragdoll.part("head").body.translation().y).toBeGreaterThan(1.7);
+    expect(player.ragdoll.part("head").body.translation().y).toBeGreaterThan(1.25);
   });
 
   it("raises an arm towards where it aims while that button is held", () => {
@@ -122,9 +122,9 @@ describe("ragdoll player", () => {
     run(sim, 1);
     const right = player.ragdoll.handPosition("right");
     const left = player.ragdoll.handPosition("left");
-    expect(right.y).toBeGreaterThan(1.5);
+    expect(right.y).toBeGreaterThan(1.1);
     expect(right.z).toBeLessThan(-0.35);
     // The other arm still hangs.
-    expect(left.y).toBeLessThan(1.2);
+    expect(left.y).toBeLessThan(0.8);
   });
 });

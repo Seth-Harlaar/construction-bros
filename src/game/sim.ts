@@ -1,6 +1,6 @@
 import RAPIER from "@dimforge/rapier3d-compat";
 import * as THREE from "three";
-import { Ragdoll, type HandSide } from "../physics/ragdoll";
+import { CHEST_Y, Ragdoll, type HandSide } from "../physics/ragdoll";
 import { cameraPose } from "./camera";
 import { emptyInput, type PlayerInput } from "./input";
 import type { LevelData, SlotDef } from "./level";
@@ -12,7 +12,6 @@ export const DT = 1 / TICK_RATE;
 
 /** How far from the player's chest a piece can be to lock or unlock it. */
 export const INTERACT_REACH = 3;
-const CHEST_HEIGHT = 1.35;
 /** How far the aim ray looks from the camera. Hits still have to be within INTERACT_REACH. */
 const AIM_RAY_LENGTH = 15;
 /** Seconds of hammering for one player to lock a snapped piece. More players hammer faster. */
@@ -270,7 +269,7 @@ export class Sim {
     if (!piece) return null;
     const point = pose.position.addScaledVector(pose.direction, hit.timeOfImpact);
     const chest = ragdoll.feet();
-    chest.y += CHEST_HEIGHT;
+    chest.y += CHEST_Y;
     if (point.distanceTo(chest) > INTERACT_REACH) return null;
     return { piece, point };
   }

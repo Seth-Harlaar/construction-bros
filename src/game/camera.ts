@@ -2,7 +2,7 @@ import * as THREE from "three";
 
 /** Over-the-shoulder offset from the player's head, before rotating by yaw/pitch. */
 const SHOULDER_OFFSET = new THREE.Vector3(0.9, 0.45, 4.2);
-export const HEAD_HEIGHT = 1.5;
+export const HEAD_HEIGHT = 1.15;
 
 export interface CameraPose {
   position: THREE.Vector3;

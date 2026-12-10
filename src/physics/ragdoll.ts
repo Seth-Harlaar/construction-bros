@@ -39,38 +39,45 @@ interface PartSpec {
   solid: boolean;
 }
 
+/*
+ * Proportions: a short, round body with stubby legs and long arms (0.6 m, reaching down to the knees).
+ * Stands about 1.5 m to the top of the head.
+ */
+
 /** Height of the pelvis centre above the feet when standing straight. */
-export const STAND_HEIGHT = 0.95;
-const SHOULDER_X = 0.3;
-const SHOULDER_Y = 1.6;
+export const STAND_HEIGHT = 0.55;
+/** Height of the chest centre above the feet when standing straight. */
+export const CHEST_Y = 0.88;
+const SHOULDER_X = 0.29;
+const SHOULDER_Y = 1.05;
 const ARM_LENGTH = 0.6;
 
 const PARTS: Record<PartName, PartSpec> = {
-  pelvis: { shape: { type: "capsule", radius: 0.16, halfHeight: 0.04 }, offset: [0, STAND_HEIGHT, 0], mass: 12, solid: true },
-  chest: { shape: { type: "capsule", radius: 0.2, halfHeight: 0.15 }, offset: [0, 1.35, 0], mass: 20, solid: true },
-  head: { shape: { type: "ball", radius: 0.17 }, offset: [0, 1.88, 0], mass: 5, solid: true },
-  upperArmL: { shape: { type: "capsule", radius: 0.07, halfHeight: 0.08 }, offset: [-SHOULDER_X, 1.45, 0], mass: 3, solid: true },
-  forearmL: { shape: { type: "capsule", radius: 0.065, halfHeight: 0.085 }, offset: [-SHOULDER_X, 1.15, 0], mass: 2, solid: true },
-  upperArmR: { shape: { type: "capsule", radius: 0.07, halfHeight: 0.08 }, offset: [SHOULDER_X, 1.45, 0], mass: 3, solid: true },
-  forearmR: { shape: { type: "capsule", radius: 0.065, halfHeight: 0.085 }, offset: [SHOULDER_X, 1.15, 0], mass: 2, solid: true },
-  thighL: { shape: { type: "capsule", radius: 0.085, halfHeight: 0.16 }, offset: [-0.1, 0.68, 0], mass: 6, solid: false },
-  shinL: { shape: { type: "capsule", radius: 0.075, halfHeight: 0.16 }, offset: [-0.1, 0.23, 0], mass: 4, solid: false },
-  thighR: { shape: { type: "capsule", radius: 0.085, halfHeight: 0.16 }, offset: [0.1, 0.68, 0], mass: 6, solid: false },
-  shinR: { shape: { type: "capsule", radius: 0.075, halfHeight: 0.16 }, offset: [0.1, 0.23, 0], mass: 4, solid: false },
+  pelvis: { shape: { type: "capsule", radius: 0.17, halfHeight: 0.03 }, offset: [0, STAND_HEIGHT, 0], mass: 14, solid: true },
+  chest: { shape: { type: "capsule", radius: 0.22, halfHeight: 0.08 }, offset: [0, CHEST_Y, 0], mass: 22, solid: true },
+  head: { shape: { type: "ball", radius: 0.18 }, offset: [0, 1.33, 0], mass: 5, solid: true },
+  upperArmL: { shape: { type: "capsule", radius: 0.07, halfHeight: 0.08 }, offset: [-SHOULDER_X, 0.9, 0], mass: 3, solid: true },
+  forearmL: { shape: { type: "capsule", radius: 0.065, halfHeight: 0.085 }, offset: [-SHOULDER_X, 0.6, 0], mass: 2, solid: true },
+  upperArmR: { shape: { type: "capsule", radius: 0.07, halfHeight: 0.08 }, offset: [SHOULDER_X, 0.9, 0], mass: 3, solid: true },
+  forearmR: { shape: { type: "capsule", radius: 0.065, halfHeight: 0.085 }, offset: [SHOULDER_X, 0.6, 0], mass: 2, solid: true },
+  thighL: { shape: { type: "capsule", radius: 0.09, halfHeight: 0.04 }, offset: [-0.1, 0.38, 0], mass: 5, solid: false },
+  shinL: { shape: { type: "capsule", radius: 0.08, halfHeight: 0.05 }, offset: [-0.1, 0.14, 0], mass: 3, solid: false },
+  thighR: { shape: { type: "capsule", radius: 0.09, halfHeight: 0.04 }, offset: [0.1, 0.38, 0], mass: 5, solid: false },
+  shinR: { shape: { type: "capsule", radius: 0.08, halfHeight: 0.05 }, offset: [0.1, 0.14, 0], mass: 3, solid: false },
 };
 
 /** [parent, child, joint position relative to the feet when standing]. */
 const JOINTS: [PartName, PartName, [number, number, number]][] = [
-  ["pelvis", "chest", [0, 1.02, 0]],
-  ["chest", "head", [0, 1.7, 0]],
+  ["pelvis", "chest", [0, 0.67, 0]],
+  ["chest", "head", [0, 1.17, 0]],
   ["chest", "upperArmL", [-SHOULDER_X, SHOULDER_Y, 0]],
-  ["upperArmL", "forearmL", [-SHOULDER_X, 1.3, 0]],
+  ["upperArmL", "forearmL", [-SHOULDER_X, 0.75, 0]],
   ["chest", "upperArmR", [SHOULDER_X, SHOULDER_Y, 0]],
-  ["upperArmR", "forearmR", [SHOULDER_X, 1.3, 0]],
-  ["pelvis", "thighL", [-0.1, 0.9, 0]],
-  ["thighL", "shinL", [-0.1, 0.45, 0]],
-  ["pelvis", "thighR", [0.1, 0.9, 0]],
-  ["thighR", "shinR", [0.1, 0.45, 0]],
+  ["upperArmR", "forearmR", [SHOULDER_X, 0.75, 0]],
+  ["pelvis", "thighL", [-0.1, 0.5, 0]],
+  ["thighL", "shinL", [-0.1, 0.26, 0]],
+  ["pelvis", "thighR", [0.1, 0.5, 0]],
+  ["thighR", "shinR", [0.1, 0.26, 0]],
 ];
 
 /** Hand tip in the forearm's local frame. */
@@ -93,13 +100,13 @@ const JUMP_EXTRA_GRAVITY = 1;
 const JUMP_CARRY = 0.5;
 const JUMP_COOLDOWN = 0.4;
 /** The pelvis spring only works if ground is within this distance below it. */
-const GROUND_REACH = 1.2;
+const GROUND_REACH = STAND_HEIGHT + 0.25;
 const HOVER_STIFFNESS = 120;
 const HOVER_DAMPING = 14;
 /** How far the body crouches and bends forward when looking straight down. */
-const MAX_CROUCH = 0.45;
+const MAX_CROUCH = 0.25;
 const MAX_BEND = 1.2;
-const STRIDE_PER_METRE = 3.2;
+const STRIDE_PER_METRE = 5;
 const GRAVITY = 9.81;
 
 const ARM_PARTS = new Set<PartName>(["upperArmL", "forearmL", "upperArmR", "forearmR"]);
@@ -359,7 +366,7 @@ export class Ragdoll {
         continue;
       }
 
-      const shoulder = new THREE.Vector3(sign * SHOULDER_X, SHOULDER_Y - 1.35, 0).applyQuaternion(chestQuat).add(bodyPos(chest));
+      const shoulder = new THREE.Vector3(sign * SHOULDER_X, SHOULDER_Y - CHEST_Y, 0).applyQuaternion(chestQuat).add(bodyPos(chest));
       const target = shoulder.clone().addScaledVector(aim, ARM_LENGTH);
       const pointing = new THREE.Quaternion().setFromUnitVectors(DOWN, aim);
       flex(upper, chest, pointing, 14, 0.3);

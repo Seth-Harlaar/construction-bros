@@ -72,7 +72,7 @@ Desktop only (keyboard and mouse).
 | Emote / shout                 | 1–4                       |
 
 - **Camera**: Third person, so players can see what they're carrying and watch each other fail.
-- **Body**: Players are active ragdolls: physics bodies that hold themselves upright, wobble when knocked, and bend over when looking down. They look like simple shape people in hard hats.
+- **Body**: Players are active ragdolls: physics bodies that hold themselves upright, wobble when knocked, and bend over when looking down. They are short and round with long arms, drawn as one smooth blob, in hard hats.
 - **Hands**: Each mouse button raises one arm towards where the player aims. A raised hand sticks to whatever it touches (pieces, the ground, walls, other players) and stays stuck until that button is released.
 - **Carrying**: Pieces hang from the hands holding them. Arm strength is limited, so heavier pieces need more people: light = 1, medium = 2, heavy = 3.
 - **Climbing**: Grab something high with both hands and pull up.

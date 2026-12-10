@@ -19,6 +19,8 @@ Progress tracker, grouped by area. Checked items are done and committed. Design 
 - [x] Jumping
 - [x] Bending over when looking down, standing back up when looking up
 - [x] Simple shape-people visuals with a colour per player
+- [x] Short, round body with long arms; rendered as one smooth blob (marching cubes)
+- [x] Punchy jumps: steep arc, short distance
 - [x] Camera follows the ragdoll smoothly
 - [ ] Knocked down when hit hard, then gets back up
 - [ ] Players can bump and shove each other
@@ -45,6 +47,8 @@ Progress tracker, grouped by area. Checked items are done and committed. Design 
 - [x] Hold E to lock a snapped piece (faster with more players)
 - [x] Hold E on a locked piece to pry it loose
 - [x] Interchangeable pieces of the same kind
+- [x] Snapping works for pieces dropped, pushed or slid into place (not just on release)
+- [x] Ghosts show whether a slot is ready (blue) or waiting on what it rests on (orange)
 - [ ] Snap/lock feedback tuned for ragdoll carrying
 
 ## Drawings

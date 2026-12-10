@@ -1,8 +1,7 @@
 import * as THREE from "three";
 import { cameraPose } from "../game/camera";
 import type { Sim, SimEvent } from "../game/sim";
-import type { PartName } from "../physics/ragdoll";
-import { createPersonMeshes, shirtColor } from "./people";
+import { BlobPerson, shirtColor } from "./people";
 import { createGhostMesh, createPieceMesh, setGhostReady } from "./pieces";
 
 const FLASH_MS = 400;
@@ -16,7 +15,7 @@ export class GameView {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(65, 1, 0.1, 500);
-  private readonly people = new Map<string, Map<PartName, THREE.Mesh>>();
+  private readonly people = new Map<string, BlobPerson>();
   private readonly pieceMeshes = new Map<string, THREE.Mesh>();
   private readonly ghostMeshes = new Map<string, THREE.Mesh>();
   /** Pieces currently flashing, with the time the flash started. */
@@ -105,19 +104,13 @@ export class GameView {
     }
 
     for (const player of this.sim.players.values()) {
-      let meshes = this.people.get(player.id);
-      if (!meshes) {
-        meshes = createPersonMeshes(player.ragdoll, shirtColor(this.people.size));
-        for (const mesh of meshes.values()) this.scene.add(mesh);
-        this.people.set(player.id, meshes);
+      let person = this.people.get(player.id);
+      if (!person) {
+        person = new BlobPerson(player.ragdoll, shirtColor(this.people.size));
+        this.scene.add(person.root);
+        this.people.set(player.id, person);
       }
-      for (const part of player.ragdoll.parts.values()) {
-        const mesh = meshes.get(part.name)!;
-        const t = part.body.translation();
-        const r = part.body.rotation();
-        mesh.position.set(t.x, t.y, t.z);
-        mesh.quaternion.set(r.x, r.y, r.z, r.w);
-      }
+      person.update();
     }
 
     const local = this.sim.players.get(this.localPlayerId);
