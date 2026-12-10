@@ -92,12 +92,8 @@ const ARM_DAMPING = 150;
 const WALK_SPEED = 3.5;
 const RUN_SPEED = 6;
 const GROUND_ACCEL = 12;
-const AIR_ACCEL = 1;
-/** Jumps are quick and steep: fast take-off, extra gravity in the air, and most run speed dropped. */
-const JUMP_SPEED = 6.5;
-const JUMP_EXTRA_GRAVITY = 1;
-/** Share of horizontal speed kept when jumping, and the cap on air speed relative to walking. */
-const JUMP_CARRY = 0.5;
+const AIR_ACCEL = 2;
+const JUMP_SPEED = 5;
 const JUMP_COOLDOWN = 0.4;
 /** The pelvis spring only works if ground is within this distance below it. */
 const GROUND_REACH = STAND_HEIGHT + 0.25;
@@ -199,8 +195,6 @@ export class Ragdoll {
   speed = 0;
   private stride = 0;
   private jumpCooldown = 0;
-  /** From take-off until landing. */
-  jumping = false;
 
   constructor(
     private readonly world: RAPIER.World,
@@ -288,9 +282,7 @@ export class Ragdoll {
     const groundDistance = hit ? hit.timeOfImpact : Infinity;
     this.grounded = groundDistance <= GROUND_REACH;
     const v = pelvis.linvel();
-    if (this.jumping && this.grounded && v.y <= 0 && this.jumpCooldown === 0) this.jumping = false;
-    // No ground spring while rising out of a jump.
-    if (this.grounded && !(this.jumping && v.y > 0)) {
+    if (this.grounded) {
       const lift = this.totalMass * (GRAVITY + HOVER_STIFFNESS * (STAND_HEIGHT - crouch - groundDistance) - HOVER_DAMPING * v.y);
       const force = THREE.MathUtils.clamp(lift, 0, this.totalMass * GRAVITY * 3);
       pelvis.applyImpulse({ x: 0, y: force * dt, z: 0 }, true);
@@ -304,8 +296,8 @@ export class Ragdoll {
     const right = new THREE.Vector3(-forward.z, 0, forward.x);
     const wish = forward.multiplyScalar(input.moveZ).addScaledVector(right, input.moveX);
     if (wish.lengthSq() > 1) wish.normalize();
-    wish.multiplyScalar((input.run ? RUN_SPEED : WALK_SPEED) * (this.jumping ? JUMP_CARRY : 1));
-    const accel = this.grounded && !this.jumping ? GROUND_ACCEL : AIR_ACCEL;
+    wish.multiplyScalar(input.run ? RUN_SPEED : WALK_SPEED);
+    const accel = this.grounded ? GROUND_ACCEL : AIR_ACCEL;
     pelvis.applyImpulse(
       { x: (wish.x - v.x) * accel * this.totalMass * dt, y: 0, z: (wish.z - v.z) * accel * this.totalMass * dt },
       true,
@@ -313,19 +305,12 @@ export class Ragdoll {
     this.speed = Math.hypot(v.x, v.z);
 
     this.jumpCooldown = Math.max(0, this.jumpCooldown - dt);
-    if (input.jump && this.grounded && !this.jumping && this.jumpCooldown === 0) {
+    if (input.jump && this.grounded && this.jumpCooldown === 0) {
       for (const part of this.parts.values()) {
         const lv = part.body.linvel();
-        part.body.setLinvel({ x: lv.x * JUMP_CARRY, y: Math.max(lv.y, 0) + JUMP_SPEED, z: lv.z * JUMP_CARRY }, true);
+        part.body.setLinvel({ x: lv.x, y: Math.max(lv.y, 0) + JUMP_SPEED, z: lv.z }, true);
       }
-      this.jumping = true;
       this.jumpCooldown = JUMP_COOLDOWN;
-    }
-    if (this.jumping) {
-      for (const part of this.parts.values()) {
-        const mass = part.body.mass();
-        part.body.applyImpulse({ x: 0, y: -mass * GRAVITY * JUMP_EXTRA_GRAVITY * dt, z: 0 }, true);
-      }
     }
 
     // Posture.

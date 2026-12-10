@@ -72,32 +72,6 @@ describe("ragdoll player", () => {
     expect(player.ragdoll.feet().y).toBeCloseTo(0, 1);
   });
 
-  it("running jumps are steep and short", () => {
-    const sim = new Sim(EMPTY_LEVEL);
-    const player = sim.addPlayer("p", new THREE.Vector3(0, 0, 0));
-    const { ragdoll } = player;
-    run(sim, 1);
-    sim.setInput("p", { ...emptyInput(), moveZ: 1, run: true });
-    run(sim, 1.5);
-    const takeoff = ragdoll.feet();
-    sim.setInput("p", { ...emptyInput(), moveZ: 1, run: true, jump: true });
-    sim.step();
-    sim.setInput("p", { ...emptyInput(), moveZ: 1, run: true });
-
-    let peak = takeoff.y;
-    let ticks = 1;
-    while (ragdoll.jumping && ticks < 3 * TICK_RATE) {
-      sim.step();
-      peak = Math.max(peak, ragdoll.feet().y);
-      ticks++;
-    }
-    const landing = ragdoll.feet();
-    const distance = Math.hypot(landing.x - takeoff.x, landing.z - takeoff.z);
-    expect(peak - takeoff.y).toBeGreaterThan(0.8);
-    expect(ticks / TICK_RATE).toBeLessThan(0.9);
-    expect(distance).toBeLessThan(2.5);
-  });
-
   it("bends over and reaches near the ground when looking down", () => {
     const sim = new Sim(EMPTY_LEVEL);
     const player = sim.addPlayer("p", new THREE.Vector3(0, 0, 0));
