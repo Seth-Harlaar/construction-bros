@@ -1,7 +1,9 @@
 import * as THREE from "three";
 import { cameraPose } from "../game/camera";
-import type { Sim } from "../game/sim";
+import type { Sim, SimEvent } from "../game/sim";
 import { createGhostMesh, createPieceMesh } from "./pieces";
+
+const FLASH_MS = 400;
 
 /** Draws the Sim. Reads state only; never changes it. */
 export class GameView {
@@ -11,6 +13,8 @@ export class GameView {
   private readonly playerMeshes = new Map<string, THREE.Object3D>();
   private readonly pieceMeshes = new Map<string, THREE.Mesh>();
   private readonly ghostMeshes = new Map<string, THREE.Mesh>();
+  /** Pieces currently flashing, with the time the flash started. */
+  private readonly flashes = new Map<string, { start: number; color: THREE.Color }>();
   private readonly feet = new THREE.Vector3();
 
   constructor(container: HTMLElement, private readonly sim: Sim, private readonly localPlayerId: string) {
@@ -78,7 +82,26 @@ export class GameView {
     return mesh;
   }
 
+  handleEvents(events: SimEvent[]): void {
+    const now = performance.now();
+    for (const event of events) {
+      const color = new THREE.Color(event.type === "snap" ? 0x66ddff : 0xff6644);
+      this.flashes.set(event.pieceId, { start: now, color });
+    }
+  }
+
+  private updateFlashes(): void {
+    const now = performance.now();
+    for (const [pieceId, flash] of this.flashes) {
+      const t = (now - flash.start) / FLASH_MS;
+      const materials = this.pieceMeshes.get(pieceId)!.material as THREE.MeshStandardMaterial[];
+      for (const m of materials) m.emissive.copy(flash.color).multiplyScalar(Math.max(0, 1 - t) * 0.8);
+      if (t >= 1) this.flashes.delete(pieceId);
+    }
+  }
+
   render(): void {
+    this.updateFlashes();
     for (const piece of this.sim.pieces.values()) {
       const mesh = this.pieceMeshes.get(piece.id)!;
       piece.position(mesh.position);

@@ -18,6 +18,8 @@ export class Piece {
   state: PieceState = "loose";
   /** Slot this piece is snapped or locked into. */
   slotId: string | null = null;
+  /** Tick when the last carrier let go, while the piece may still snap. */
+  releasedTick: number | null = null;
 
   constructor(
     world: RAPIER.World,

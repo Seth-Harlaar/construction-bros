@@ -26,5 +26,6 @@ view.renderer.setAnimationLoop((now) => {
     sim.step();
     accumulator -= DT;
   }
+  view.handleEvents(sim.drainEvents());
   view.render();
 });

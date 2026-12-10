@@ -6,6 +6,7 @@ import { cameraPose, lookDirection } from "./camera";
 import { emptyInput, type PlayerInput } from "./input";
 import type { LevelData, SlotDef } from "./level";
 import { LOOSE_ANGULAR_DAMPING, Piece } from "./piece";
+import { findSnapSlot, knockedOut, slotTransform } from "./snapping";
 
 export const TICK_RATE = 60;
 export const DT = 1 / TICK_RATE;
@@ -13,6 +14,15 @@ export const DT = 1 / TICK_RATE;
 const CHEST_HEIGHT = 1.2;
 /** How far the aim ray looks from the camera. Hits still have to be within GRIP_REACH of the player. */
 const AIM_RAY_LENGTH = 15;
+/** After the last carrier lets go, a piece keeps checking for a slot while it settles. */
+const SNAP_WINDOW_TICKS = TICK_RATE;
+
+/** Things that happened during a tick, for sounds and effects (and later, for sending to clients). */
+export interface SimEvent {
+  type: "snap" | "unsnap";
+  pieceId: string;
+  slotId: string;
+}
 
 export interface Aim {
   piece: Piece;
@@ -39,6 +49,8 @@ export class Sim {
   readonly pieces = new Map<string, Piece>();
   readonly slots = new Map<string, SlotDef>();
   private readonly pieceByCollider = new Map<number, Piece>();
+  private events: SimEvent[] = [];
+  tick = 0;
 
   constructor(readonly level: LevelData) {
     this.world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
@@ -117,6 +129,51 @@ export class Sim {
     }
 
     this.world.step();
+    this.updateSnapping(carriers);
+    this.tick++;
+  }
+
+  /** Events since the last call. */
+  drainEvents(): SimEvent[] {
+    const events = this.events;
+    this.events = [];
+    return events;
+  }
+
+  private updateSnapping(carriers: Map<Piece, number>): void {
+    const isFilled = (slotId: string) => !!this.pieceInSlot(slotId);
+    for (const piece of this.pieces.values()) {
+      const position = piece.position();
+      const rotation = piece.rotation();
+
+      if (piece.state === "snapped") {
+        const slot = this.slots.get(piece.slotId!)!;
+        if (knockedOut(position, rotation, slot)) {
+          piece.state = "loose";
+          piece.slotId = null;
+          this.events.push({ type: "unsnap", pieceId: piece.id, slotId: slot.id });
+        }
+        continue;
+      }
+
+      const settling = piece.releasedTick !== null && this.tick - piece.releasedTick <= SNAP_WINDOW_TICKS;
+      if (piece.state !== "loose" || carriers.has(piece) || !settling) continue;
+      const slot = findSnapSlot(piece.def.kind, position, rotation, this.slots.values(), isFilled);
+      if (slot) this.snapInto(piece, slot);
+    }
+  }
+
+  private snapInto(piece: Piece, slot: SlotDef): void {
+    const { position, quaternion } = slotTransform(slot);
+    const body = piece.body;
+    body.setTranslation(position, true);
+    body.setRotation(quaternion, true);
+    body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    piece.state = "snapped";
+    piece.slotId = slot.id;
+    piece.releasedTick = null;
+    this.events.push({ type: "snap", pieceId: piece.id, slotId: slot.id });
   }
 
   private aimFor(player: SimPlayer): Aim | null {
@@ -147,7 +204,10 @@ export class Sim {
   private release(player: SimPlayer): void {
     const piece = player.grip?.piece;
     player.grip = null;
-    if (piece && !this.carriers().has(piece)) piece.body.setAngularDamping(LOOSE_ANGULAR_DAMPING);
+    if (piece && !this.carriers().has(piece)) {
+      piece.body.setAngularDamping(LOOSE_ANGULAR_DAMPING);
+      piece.releasedTick = this.tick;
+    }
   }
 }
 
