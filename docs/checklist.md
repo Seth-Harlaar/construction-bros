@@ -1,0 +1,106 @@
+# Construction Game: Build Checklist
+
+Progress tracker, grouped by area. Checked items are done and committed. Design lives in [overview.md](overview.md).
+
+## Foundations
+- [x] Design overview, tech stack and asset docs
+- [x] Vite + TypeScript + Three.js + Rapier project
+- [x] Git repo with per-feature commits
+- [x] Fixed-step simulation loop (60 Hz), kept separate from rendering
+- [x] Headless simulation tests (Vitest)
+- [x] README with run instructions
+
+## Player Body & Movement (active ragdoll)
+- [x] ~~Capsule player with walk, run, jump~~ (to be replaced by the ragdoll)
+- [x] Third-person over-the-shoulder camera with mouse look
+- [ ] Ragdoll body: pelvis, chest, head, upper/lower arms, upper/lower legs, jointed
+- [ ] Balance: stays upright, faces where the camera looks, wobbles when pushed
+- [ ] Walking and running driven by forces, with procedural leg swing
+- [ ] Jumping
+- [ ] Bending over when looking down, standing back up when looking up
+- [ ] Simple shape-people visuals with a colour per player
+- [ ] Camera follows the ragdoll smoothly
+- [ ] Knocked down when hit hard, then gets back up
+- [ ] Players can bump and shove each other
+
+## Arms & Grabbing
+- [ ] Left/right mouse raise the left/right arm towards where you aim
+- [ ] A raised hand sticks to whatever it touches (pieces, ground, walls, other players)
+- [ ] Hands stay stuck until that button is released
+- [ ] Carrying: pieces hang from the hands holding them
+- [ ] Weight comes from limited arm strength: light = 1 player, medium = 2, heavy = 3
+- [ ] Heavy loads pull the carrier down and slow them
+- [ ] Climbing: grab a high point, pull up, walk forward
+- [ ] Hanging from one or two hands
+- [ ] Grabbing and dragging other players
+
+## Building
+- [x] Level format (JSON): piece kinds, pieces, slots, build order
+- [x] Pieces with stamped labels (e.g. W3)
+- [x] Weight classes (light / medium / heavy)
+- [x] Snap into a slot when released close enough and lined up
+- [x] Support rules: a slot only accepts a piece once what it rests on is placed
+- [x] Snapped pieces can be knocked loose
+- [x] Ghost outlines for empty slots (per-level toggle)
+- [x] Hold E to lock a snapped piece (faster with more players)
+- [x] Hold E on a locked piece to pry it loose
+- [x] Interchangeable pieces of the same kind
+- [ ] Snap/lock feedback tuned for ragdoll carrying
+
+## Drawings
+- [ ] Generate plan and elevation sheets from level data
+- [ ] Blueprint style with part labels and callouts
+- [ ] Drawings are a physical item; one holder at a time
+- [ ] Blueprint table where the drawings start
+- [ ] Tab opens the drawings, only for whoever holds them
+- [ ] Number of drawing sets is a lobby setting
+
+## Round Flow & Scoring
+- [x] Completion score (locked = full, snapped = half)
+- [ ] Lobby: host creates a room, players join, pick hard hat colour
+- [ ] Lobby settings: level, time limit, number of drawing sets
+- [ ] Briefing phase before the timer starts
+- [ ] Round timer
+- [ ] "Call Inspector" to end early
+- [ ] Time bonus
+- [ ] Star rating (60% / 85% / 100% with time left)
+- [ ] Results screen, then next level
+
+## Multiplayer
+- [ ] Host and join by room code (PeerJS over WebRTC)
+- [ ] Clients send inputs; host runs physics
+- [ ] Host sends snapshots (~20 Hz) of awake bodies and ragdoll parts
+- [ ] Clients interpolate between snapshots
+- [ ] Reliable channel for events (snap, lock, round state)
+- [ ] Late join with a full snapshot
+- [ ] Handle players leaving (drop what they're holding)
+- [ ] TURN relay for players who can't connect directly
+
+## Levels
+- [x] Sandbox shed (test level)
+- [ ] Garden shed
+- [ ] Bus stop
+- [ ] Small house
+- [ ] Two-storey house
+- [ ] Watchtower
+- [ ] Small office block
+
+## World & Art
+- [ ] Material yard area separate from the build site
+- [ ] Site dressing: fence, cranes, containers, trucks (Majadroid, Kenney)
+- [ ] Kenney Building Kit models for walls, floors, roofs
+- [ ] Hard hats and hi-vis on the shape people
+- [ ] Lighting and sky polish
+
+## Audio
+- [ ] Snap thunk, lock hammering, pry creak
+- [ ] Impacts and clangs
+- [ ] Megaphone boss when time is low
+
+## Controls & UI
+- [x] Mouse look with pointer lock
+- [x] HUD: progress, aim prompts, lock progress bar, controls help, click-to-play
+- [ ] Update HUD and help for two-handed grabbing
+- [ ] Ping a location
+- [ ] Emotes / shouts (1–4)
+- [ ] Settings: mouse sensitivity, invert Y
