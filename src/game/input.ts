@@ -12,12 +12,11 @@ export interface PlayerInput {
   /** Look direction in radians. Yaw 0 faces -Z. */
   yaw: number;
   pitch: number;
-  /** Left mouse held. */
-  grab: boolean;
+  /** Left/right mouse held: raise that arm and grab whatever the hand touches. */
+  grabLeft: boolean;
+  grabRight: boolean;
   /** E held: lock or unlock the piece being aimed at. */
   interact: boolean;
-  /** Scroll steps since the last tick, used to spin a held piece. */
-  rotate: number;
 }
 
 export function emptyInput(): PlayerInput {
@@ -28,8 +27,8 @@ export function emptyInput(): PlayerInput {
     run: false,
     yaw: 0,
     pitch: 0,
-    grab: false,
+    grabLeft: false,
+    grabRight: false,
     interact: false,
-    rotate: 0,
   };
 }

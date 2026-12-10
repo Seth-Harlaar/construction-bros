@@ -1,24 +1,25 @@
 import RAPIER from "@dimforge/rapier3d-compat";
 import * as THREE from "three";
-import { GRIP_REACH, Grip, HELD_ANGULAR_DAMPING } from "../physics/grab";
-import { PlayerBody } from "../physics/player";
-import { cameraPose, lookDirection } from "./camera";
+import { Ragdoll, type HandSide } from "../physics/ragdoll";
+import { cameraPose } from "./camera";
 import { emptyInput, type PlayerInput } from "./input";
 import type { LevelData, SlotDef } from "./level";
-import { LOOSE_ANGULAR_DAMPING, Piece } from "./piece";
+import { Piece } from "./piece";
 import { findSnapSlot, knockedOut, slotTransform } from "./snapping";
 
 export const TICK_RATE = 60;
 export const DT = 1 / TICK_RATE;
 
-const CHEST_HEIGHT = 1.2;
-/** How far the aim ray looks from the camera. Hits still have to be within GRIP_REACH of the player. */
+/** How far from the player's chest a piece can be to lock or unlock it. */
+export const INTERACT_REACH = 3;
+const CHEST_HEIGHT = 1.35;
+/** How far the aim ray looks from the camera. Hits still have to be within INTERACT_REACH. */
 const AIM_RAY_LENGTH = 15;
 /** Seconds of hammering for one player to lock a snapped piece. More players hammer faster. */
 export const LOCK_SECONDS = 5;
 /** Seconds of prying for one player to unlock a locked piece. */
 export const UNLOCK_SECONDS = 8;
-/** After the last carrier lets go, a piece keeps checking for a slot while it settles. */
+/** After the last hand lets go, a piece keeps checking for a slot while it settles. */
 const SNAP_WINDOW_TICKS = TICK_RATE;
 
 /** Things that happened during a tick, for sounds and effects (and later, for sending to clients). */
@@ -35,12 +36,10 @@ export interface Aim {
 
 export interface SimPlayer {
   id: string;
-  body: PlayerBody;
+  ragdoll: Ragdoll;
   input: PlayerInput;
   /** The piece under the crosshair, if it is within reach. */
   aim: Aim | null;
-  grip: Grip | null;
-  wasGrabbing: boolean;
   /** Set when this player finishes locking or unlocking, so holding E doesn't immediately undo it. */
   interactSpent: boolean;
 }
@@ -55,6 +54,11 @@ export class Sim {
   readonly pieces = new Map<string, Piece>();
   readonly slots = new Map<string, SlotDef>();
   private readonly pieceByCollider = new Map<number, Piece>();
+  private readonly pieceByBody = new Map<number, Piece>();
+  /** Which player each ragdoll collider belongs to, so a player's own parts don't collide. */
+  private readonly ownerByCollider = new Map<number, string>();
+  private readonly hooks: RAPIER.PhysicsHooks;
+  private carried = new Map<Piece, number>();
   private events: SimEvent[] = [];
   tick = 0;
 
@@ -72,20 +76,24 @@ export class Sim {
       const piece = new Piece(this.world, def, kind);
       this.pieces.set(piece.id, piece);
       this.pieceByCollider.set(piece.collider.handle, piece);
+      this.pieceByBody.set(piece.body.handle, piece);
     }
     for (const slot of level.slots) this.slots.set(slot.id, slot);
+
+    const owners = this.ownerByCollider;
+    this.hooks = {
+      filterContactPair(c1, c2) {
+        const owner = owners.get(c1);
+        return owner !== undefined && owner === owners.get(c2) ? null : RAPIER.SolverFlags.COMPUTE_IMPULSE;
+      },
+      filterIntersectionPair: () => true,
+    };
   }
 
-  addPlayer(id: string, spawn: THREE.Vector3): SimPlayer {
-    const player: SimPlayer = {
-      id,
-      body: new PlayerBody(this.world, spawn),
-      input: emptyInput(),
-      aim: null,
-      grip: null,
-      wasGrabbing: false,
-      interactSpent: false,
-    };
+  addPlayer(id: string, spawn: THREE.Vector3, yaw = 0): SimPlayer {
+    const ragdoll = new Ragdoll(this.world, spawn, yaw);
+    for (const part of ragdoll.parts.values()) this.ownerByCollider.set(part.collider.handle, id);
+    const player: SimPlayer = { id, ragdoll, input: { ...emptyInput(), yaw }, aim: null, interactSpent: false };
     this.players.set(id, player);
     return player;
   }
@@ -105,39 +113,48 @@ export class Sim {
     return undefined;
   }
 
-  /** Number of players holding each piece. */
+  /** Pieces a player is holding, with how many of their hands are on each. */
+  heldBy(player: SimPlayer): Piece[] {
+    const held = new Set<Piece>();
+    for (const hand of Object.values(player.ragdoll.hands)) {
+      const piece = hand.hold && this.pieceByBody.get(hand.hold.body.handle);
+      if (piece) held.add(piece);
+    }
+    return [...held];
+  }
+
+  /** Number of hands holding each piece. */
   carriers(): Map<Piece, number> {
     const counts = new Map<Piece, number>();
     for (const player of this.players.values()) {
-      if (player.grip) counts.set(player.grip.piece, (counts.get(player.grip.piece) ?? 0) + 1);
+      for (const hand of Object.values(player.ragdoll.hands)) {
+        const piece = hand.hold && this.pieceByBody.get(hand.hold.body.handle);
+        if (piece) counts.set(piece, (counts.get(piece) ?? 0) + 1);
+      }
     }
     return counts;
   }
 
+  /** Stick a player's hand to a piece. Normally hands grab what they touch; public so tests can grab directly. */
+  grab(player: SimPlayer, side: HandSide, piece: Piece, point: THREE.Vector3): void {
+    player.ragdoll.attach(player.ragdoll.hands[side], piece.collider, piece.body, point);
+  }
+
   step(): void {
     for (const player of this.players.values()) {
-      const { input } = player;
       player.aim = this.aimFor(player);
-
-      if (input.grab && !player.wasGrabbing && !player.grip) this.tryGrab(player);
-      else if (!input.grab && player.grip) this.release(player);
-      player.wasGrabbing = input.grab;
-
-      const held = player.grip?.piece.collider;
-      player.body.move(input, DT, held && ((c) => c.handle === held.handle));
+      player.ragdoll.control(player.input, DT);
     }
-
-    const carriers = this.carriers();
-    for (const player of this.players.values()) {
-      const grip = player.grip;
-      if (!grip) continue;
-      const target = chest(player).addScaledVector(lookDirection(player.input.yaw, player.input.pitch), grip.holdDistance);
-      if (!grip.apply(target, carriers.get(grip.piece)!, player.input.rotate, DT)) this.release(player);
-    }
-
     this.updateLocking();
-    this.world.step();
-    this.updateSnapping(carriers);
+
+    this.world.step(undefined, this.hooks);
+
+    for (const player of this.players.values()) player.ragdoll.updateGrips(() => true);
+    const carried = this.carriers();
+    for (const piece of this.carried.keys()) if (!carried.has(piece)) piece.releasedTick = this.tick;
+    this.carried = carried;
+
+    this.updateSnapping(carried);
     this.tick++;
   }
 
@@ -181,11 +198,8 @@ export class Sim {
 
   private lock(piece: Piece): void {
     const slot = this.slots.get(piece.slotId!)!;
-    // Release anyone carrying it; locked pieces can't be held.
-    for (const player of this.players.values()) if (player.grip?.piece === piece) player.grip = null;
     this.placeInSlot(piece, slot);
     piece.body.setBodyType(RAPIER.RigidBodyType.Fixed, true);
-    piece.body.setAngularDamping(LOOSE_ANGULAR_DAMPING);
     piece.state = "locked";
     piece.progress = 0;
     this.events.push({ type: "lock", pieceId: piece.id, slotId: slot.id });
@@ -234,48 +248,24 @@ export class Sim {
   private snapInto(piece: Piece, slot: SlotDef): void {
     this.placeInSlot(piece, slot);
     piece.state = "snapped";
-    piece.progress = 0;
     piece.slotId = slot.id;
+    piece.progress = 0;
     piece.releasedTick = null;
     this.events.push({ type: "snap", pieceId: piece.id, slotId: slot.id });
   }
 
   private aimFor(player: SimPlayer): Aim | null {
-    const { input } = player;
-    const pose = cameraPose(player.body.feet(), input.yaw, input.pitch);
+    const { input, ragdoll } = player;
+    const pose = cameraPose(ragdoll.feet(), input.yaw, input.pitch);
     const ray = new RAPIER.Ray(pose.position, pose.direction);
-    const hit = this.world.castRay(ray, AIM_RAY_LENGTH, true, undefined, undefined, undefined, player.body.body);
+    const hit = this.world.castRay(ray, AIM_RAY_LENGTH, true, undefined, undefined, undefined, undefined, (c) => !ragdoll.owns(c));
     if (!hit) return null;
     const piece = this.pieceForCollider(hit.collider);
     if (!piece) return null;
     const point = pose.position.addScaledVector(pose.direction, hit.timeOfImpact);
-    if (point.distanceTo(chest(player)) > GRIP_REACH) return null;
+    const chest = ragdoll.feet();
+    chest.y += CHEST_HEIGHT;
+    if (point.distanceTo(chest) > INTERACT_REACH) return null;
     return { piece, point };
   }
-
-  private tryGrab(player: SimPlayer): void {
-    if (player.aim) this.grab(player, player.aim.piece, player.aim.point);
-  }
-
-  /** Grab a piece at a world point. Normally driven by the aim ray; public so tests can grab directly. */
-  grab(player: SimPlayer, piece: Piece, point: THREE.Vector3): void {
-    if (piece.state === "locked") return;
-    player.grip = new Grip(piece, point, chest(player));
-    player.wasGrabbing = true;
-    piece.body.setAngularDamping(HELD_ANGULAR_DAMPING);
-  }
-
-  private release(player: SimPlayer): void {
-    const piece = player.grip?.piece;
-    player.grip = null;
-    if (piece && !this.carriers().has(piece)) {
-      piece.body.setAngularDamping(LOOSE_ANGULAR_DAMPING);
-      piece.releasedTick = this.tick;
-    }
-  }
-}
-
-function chest(player: SimPlayer): THREE.Vector3 {
-  const feet = player.body.feet();
-  return feet.setY(feet.y + CHEST_HEIGHT);
 }

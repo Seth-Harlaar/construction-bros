@@ -8,8 +8,8 @@ export class Controls {
   private readonly keys = new Set<string>();
   private yaw = 0;
   private pitch = -0.2;
-  private grab = false;
-  private rotate = 0;
+  private grabLeft = false;
+  private grabRight = false;
 
   constructor(private readonly canvas: HTMLElement) {
     canvas.addEventListener("click", () => {
@@ -22,33 +22,30 @@ export class Controls {
     window.addEventListener("keyup", (e) => this.keys.delete(e.code));
     window.addEventListener("blur", () => {
       this.keys.clear();
-      this.grab = false;
+      this.grabLeft = this.grabRight = false;
     });
+    canvas.addEventListener("contextmenu", (e) => e.preventDefault());
     document.addEventListener("mousemove", (e) => {
       if (!this.locked) return;
       this.yaw -= e.movementX * MOUSE_SENSITIVITY;
       this.pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, this.pitch - e.movementY * MOUSE_SENSITIVITY));
     });
     document.addEventListener("mousedown", (e) => {
-      if (this.locked && e.button === 0) this.grab = true;
+      if (!this.locked) return;
+      if (e.button === 0) this.grabLeft = true;
+      if (e.button === 2) this.grabRight = true;
     });
     document.addEventListener("mouseup", (e) => {
-      if (e.button === 0) this.grab = false;
+      if (e.button === 0) this.grabLeft = false;
+      if (e.button === 2) this.grabRight = false;
     });
-    document.addEventListener(
-      "wheel",
-      (e) => {
-        if (this.locked) this.rotate += Math.sign(e.deltaY);
-      },
-      { passive: true },
-    );
   }
 
   get locked(): boolean {
     return document.pointerLockElement === this.canvas;
   }
 
-  /** Read the current input. Scroll is consumed, so call this once per tick. */
+  /** Read the current input for this tick. */
   sample(): PlayerInput {
     const input = emptyInput();
     const down = (code: string) => this.keys.has(code);
@@ -59,9 +56,8 @@ export class Controls {
     input.interact = down("KeyE");
     input.yaw = this.yaw;
     input.pitch = this.pitch;
-    input.grab = this.grab;
-    input.rotate = this.rotate + (down("KeyQ") ? -0.15 : 0) + (down("KeyR") ? 0.15 : 0);
-    this.rotate = 0;
+    input.grabLeft = this.grabLeft;
+    input.grabRight = this.grabRight;
     return input;
   }
 }

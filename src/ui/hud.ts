@@ -1,6 +1,6 @@
 import { WEIGHT_MASS } from "../game/level";
 import type { Sim } from "../game/sim";
-import { GRIP_MAX_FORCE } from "../physics/grab";
+import { HAND_STRENGTH } from "../physics/ragdoll";
 
 const GRAVITY = 9.81;
 
@@ -39,8 +39,8 @@ export class Hud {
 
     const help = el("div", "hud-help", root);
     help.innerHTML = [
-      "<b>WASD</b> move · <b>Shift</b> run · <b>Space</b> jump",
-      "<b>Hold left click</b> grab · <b>Scroll</b> / <b>Q R</b> spin held piece",
+      "<b>WASD</b> move · <b>Shift</b> run · <b>Space</b> jump · look down to bend over",
+      "<b>Hold left / right click</b> reach with that hand and grab what it touches",
       "<b>Hold E</b> lock a placed piece · again on a locked piece to pry it loose",
     ].join("<br>");
 
@@ -58,7 +58,8 @@ export class Hud {
     );
 
     const player = this.sim.players.get(this.localPlayerId);
-    const piece = player?.grip?.piece ?? player?.aim?.piece;
+    const held = player ? this.sim.heldBy(player) : [];
+    const piece = player?.aim?.piece ?? held[0];
     if (!player || !piece) {
       this.prompt.hidden = true;
       return;
@@ -67,20 +68,20 @@ export class Hud {
 
     const label = piece.def.label;
     let text: string;
-    if (player.grip) {
-      text = `Carrying ${label} — release to drop`;
+    if (held.includes(piece)) {
+      text = `Holding ${label} — let go to drop`;
     } else if (piece.state === "locked") {
       text = `${label} is locked — hold E to pry it loose`;
     } else if (piece.state === "snapped") {
       text = `${label} is in place — hold E to lock it`;
     } else {
       const mass = WEIGHT_MASS[piece.kind.weight];
-      const needed = Math.ceil((mass * GRAVITY) / GRIP_MAX_FORCE);
-      text = `${label} · ${piece.kind.weight}${needed > 1 ? ` (needs ${needed} people)` : ""} — click to grab`;
+      const needed = Math.ceil((mass * GRAVITY) / (2 * HAND_STRENGTH));
+      text = `${label} · ${piece.kind.weight}${needed > 1 ? ` (needs ${needed} people)` : ""} — reach and grab`;
     }
     setText(this.promptText, text);
 
-    const working = piece.progress > 0 && piece.state !== "loose" && !player.grip;
+    const working = piece.progress > 0 && piece.state !== "loose";
     this.bar.hidden = !working;
     this.bar.classList.toggle("unlock", piece.state === "locked");
     this.barFill.style.width = `${Math.min(1, piece.progress) * 100}%`;

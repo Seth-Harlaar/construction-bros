@@ -1,59 +1,28 @@
 import * as THREE from "three";
 import { cameraPose } from "../game/camera";
-import type { Sim, SimEvent, SimPlayer } from "../game/sim";
-import { Avatar, characterFor, type AnimationState, type CharacterAssets } from "./character";
+import type { Sim, SimEvent } from "../game/sim";
+import type { PartName } from "../physics/ragdoll";
+import { createPersonMeshes, shirtColor } from "./people";
 import { createGhostMesh, createPieceMesh } from "./pieces";
 
 const FLASH_MS = 400;
 const WHITE = new THREE.Color(0xffffff);
 const LOCKED_TINT = new THREE.Color(0xb8c4d0);
-const RUN_THRESHOLD = 5;
-const WALK_THRESHOLD = 0.5;
-
-interface PlayerVisual {
-  root: THREE.Group;
-  placeholder: THREE.Object3D;
-  avatar: Avatar | null;
-}
-
-function animationState(player: SimPlayer): AnimationState {
-  const working = player.input.interact && !player.interactSpent ? player.aim?.piece.state : undefined;
-  if (working === "snapped") return "hammer";
-  if (working === "locked") return "pry";
-  if (!player.body.grounded) return "air";
-  const speed = player.body.speed;
-  if (player.grip) return speed > WALK_THRESHOLD ? "carryWalk" : "carry";
-  if (speed > RUN_THRESHOLD) return "run";
-  if (speed > WALK_THRESHOLD) return "walk";
-  return "idle";
-}
-
-/** Placeholder until the character models load: a capsule with a nose so facing is visible. */
-function createPlaceholder(): THREE.Object3D {
-  const material = new THREE.MeshStandardMaterial({ color: 0xf2b134 });
-  const group = new THREE.Group();
-  const capsule = new THREE.Mesh(new THREE.CapsuleGeometry(0.35, 1.0, 4, 12), material);
-  capsule.position.y = 0.85;
-  const nose = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.15, 0.3), material);
-  nose.position.set(0, 1.4, -0.35);
-  for (const m of [capsule, nose]) m.castShadow = true;
-  group.add(capsule, nose);
-  return group;
-}
+/** How quickly the camera catches up with the player (per second). Smooths out ragdoll wobble. */
+const CAMERA_FOLLOW = 12;
 
 /** Draws the Sim. Reads state only; never changes it. */
 export class GameView {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(65, 1, 0.1, 500);
-  private readonly players = new Map<string, PlayerVisual>();
-  private characterAssets: CharacterAssets | null = null;
-  private readonly clock = new THREE.Clock();
+  private readonly people = new Map<string, Map<PartName, THREE.Mesh>>();
   private readonly pieceMeshes = new Map<string, THREE.Mesh>();
   private readonly ghostMeshes = new Map<string, THREE.Mesh>();
   /** Pieces currently flashing, with the time the flash started. */
   private readonly flashes = new Map<string, { start: number; color: THREE.Color }>();
-  private readonly feet = new THREE.Vector3();
+  private readonly clock = new THREE.Clock();
+  private cameraFocus: THREE.Vector3 | null = null;
 
   constructor(container: HTMLElement, private readonly sim: Sim, private readonly localPlayerId: string) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -102,33 +71,6 @@ export class GameView {
     this.renderer.setSize(window.innerWidth, window.innerHeight);
   }
 
-  /** Swap every player's placeholder for an animated character once the models have loaded. */
-  setCharacterAssets(assets: CharacterAssets): void {
-    this.characterAssets = assets;
-    for (const [id, visual] of this.players) this.attachAvatar(id, visual);
-  }
-
-  private attachAvatar(id: string, visual: PlayerVisual): void {
-    if (!this.characterAssets || visual.avatar) return;
-    visual.avatar = new Avatar(this.characterAssets, characterFor(id));
-    visual.root.remove(visual.placeholder);
-    visual.root.add(visual.avatar.root);
-  }
-
-  private playerVisual(id: string): PlayerVisual {
-    let visual = this.players.get(id);
-    if (!visual) {
-      const placeholder = createPlaceholder();
-      const root = new THREE.Group();
-      root.add(placeholder);
-      this.scene.add(root);
-      visual = { root, placeholder, avatar: null };
-      this.attachAvatar(id, visual);
-      this.players.set(id, visual);
-    }
-    return visual;
-  }
-
   handleEvents(events: SimEvent[]): void {
     const now = performance.now();
     for (const event of events) {
@@ -160,15 +102,27 @@ export class GameView {
     for (const [slotId, ghost] of this.ghostMeshes) ghost.visible = !this.sim.pieceInSlot(slotId);
 
     for (const player of this.sim.players.values()) {
-      const visual = this.playerVisual(player.id);
-      player.body.feet(visual.root.position);
-      visual.root.rotation.y = player.input.yaw;
-      visual.avatar?.update(dt, animationState(player));
+      let meshes = this.people.get(player.id);
+      if (!meshes) {
+        meshes = createPersonMeshes(player.ragdoll, shirtColor(this.people.size));
+        for (const mesh of meshes.values()) this.scene.add(mesh);
+        this.people.set(player.id, meshes);
+      }
+      for (const part of player.ragdoll.parts.values()) {
+        const mesh = meshes.get(part.name)!;
+        const t = part.body.translation();
+        const r = part.body.rotation();
+        mesh.position.set(t.x, t.y, t.z);
+        mesh.quaternion.set(r.x, r.y, r.z, r.w);
+      }
     }
 
     const local = this.sim.players.get(this.localPlayerId);
     if (local) {
-      const pose = cameraPose(local.body.feet(this.feet), local.input.yaw, local.input.pitch);
+      const feet = local.ragdoll.feet();
+      this.cameraFocus ??= feet.clone();
+      this.cameraFocus.lerp(feet, 1 - Math.exp(-CAMERA_FOLLOW * dt));
+      const pose = cameraPose(this.cameraFocus, local.input.yaw, local.input.pitch);
       this.camera.position.copy(pose.position);
       this.camera.lookAt(pose.position.clone().add(pose.direction));
     }

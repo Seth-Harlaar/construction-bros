@@ -2,11 +2,14 @@ export type Vec3 = [number, number, number];
 
 export type WeightClass = "light" | "medium" | "heavy";
 
-/** Mass in kg for each weight class. Tuned against GRIP_MAX_FORCE so light = 1 carrier, medium = 2, heavy = 3. */
+/**
+ * Mass in kg for each weight class. Tuned against HAND_STRENGTH (two hands per player) so that
+ * light = 1 player, medium = 2, heavy = 3.
+ */
 export const WEIGHT_MASS: Record<WeightClass, number> = {
   light: 18,
-  medium: 55,
-  heavy: 120,
+  medium: 75,
+  heavy: 160,
 };
 
 /** A shape of piece. Pieces of the same kind are interchangeable and fit the same slots. */

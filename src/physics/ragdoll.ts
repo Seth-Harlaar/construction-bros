@@ -1,0 +1,411 @@
+import RAPIER from "@dimforge/rapier3d-compat";
+import * as THREE from "three";
+import { lookDirection } from "../game/camera";
+import type { PlayerInput } from "../game/input";
+
+/*
+ * An active ragdoll: a physics body made of jointed parts that holds itself up with forces.
+ *
+ * - A spring under the pelvis keeps it at standing height while there is ground below.
+ * - Torso, head and legs are steered towards target poses (facing the camera, bending when looking down,
+ *   swinging legs while walking) by blending their angular velocity, so knocks still make them wobble.
+ * - Arms are only driven while their mouse button is held. Each arm pulls its hand towards where the
+ *   player aims with a capped force, and pulls the chest the other way, so heavy loads drag you down
+ *   and a hand stuck to something solid lets you haul yourself up.
+ * - A raised hand sticks to whatever it touches with a ball joint until the button is released.
+ */
+
+export type PartName =
+  | "pelvis"
+  | "chest"
+  | "head"
+  | "upperArmL"
+  | "forearmL"
+  | "upperArmR"
+  | "forearmR"
+  | "thighL"
+  | "shinL"
+  | "thighR"
+  | "shinR";
+
+export type PartShape = { type: "ball"; radius: number } | { type: "capsule"; radius: number; halfHeight: number };
+
+interface PartSpec {
+  shape: PartShape;
+  /** Centre position relative to the feet when standing. */
+  offset: [number, number, number];
+  mass: number;
+  /** Legs are visual only; they don't collide, the pelvis spring holds the body up. */
+  solid: boolean;
+}
+
+/** Height of the pelvis centre above the feet when standing straight. */
+export const STAND_HEIGHT = 0.95;
+const SHOULDER_X = 0.3;
+const SHOULDER_Y = 1.6;
+const ARM_LENGTH = 0.6;
+
+const PARTS: Record<PartName, PartSpec> = {
+  pelvis: { shape: { type: "capsule", radius: 0.16, halfHeight: 0.04 }, offset: [0, STAND_HEIGHT, 0], mass: 12, solid: true },
+  chest: { shape: { type: "capsule", radius: 0.2, halfHeight: 0.15 }, offset: [0, 1.35, 0], mass: 20, solid: true },
+  head: { shape: { type: "ball", radius: 0.17 }, offset: [0, 1.88, 0], mass: 5, solid: true },
+  upperArmL: { shape: { type: "capsule", radius: 0.07, halfHeight: 0.08 }, offset: [-SHOULDER_X, 1.45, 0], mass: 3, solid: true },
+  forearmL: { shape: { type: "capsule", radius: 0.065, halfHeight: 0.085 }, offset: [-SHOULDER_X, 1.15, 0], mass: 2, solid: true },
+  upperArmR: { shape: { type: "capsule", radius: 0.07, halfHeight: 0.08 }, offset: [SHOULDER_X, 1.45, 0], mass: 3, solid: true },
+  forearmR: { shape: { type: "capsule", radius: 0.065, halfHeight: 0.085 }, offset: [SHOULDER_X, 1.15, 0], mass: 2, solid: true },
+  thighL: { shape: { type: "capsule", radius: 0.085, halfHeight: 0.16 }, offset: [-0.1, 0.68, 0], mass: 6, solid: false },
+  shinL: { shape: { type: "capsule", radius: 0.075, halfHeight: 0.16 }, offset: [-0.1, 0.23, 0], mass: 4, solid: false },
+  thighR: { shape: { type: "capsule", radius: 0.085, halfHeight: 0.16 }, offset: [0.1, 0.68, 0], mass: 6, solid: false },
+  shinR: { shape: { type: "capsule", radius: 0.075, halfHeight: 0.16 }, offset: [0.1, 0.23, 0], mass: 4, solid: false },
+};
+
+/** [parent, child, joint position relative to the feet when standing]. */
+const JOINTS: [PartName, PartName, [number, number, number]][] = [
+  ["pelvis", "chest", [0, 1.02, 0]],
+  ["chest", "head", [0, 1.7, 0]],
+  ["chest", "upperArmL", [-SHOULDER_X, SHOULDER_Y, 0]],
+  ["upperArmL", "forearmL", [-SHOULDER_X, 1.3, 0]],
+  ["chest", "upperArmR", [SHOULDER_X, SHOULDER_Y, 0]],
+  ["upperArmR", "forearmR", [SHOULDER_X, 1.3, 0]],
+  ["pelvis", "thighL", [-0.1, 0.9, 0]],
+  ["thighL", "shinL", [-0.1, 0.45, 0]],
+  ["pelvis", "thighR", [0.1, 0.9, 0]],
+  ["thighR", "shinR", [0.1, 0.45, 0]],
+];
+
+/** Hand tip in the forearm's local frame. */
+const HAND_LOCAL = new THREE.Vector3(0, -0.16, 0);
+const HAND_GRAB_RADIUS = 0.12;
+
+/** Most force one arm can pull with (N). Sets how many carriers each weight class needs. */
+export const HAND_STRENGTH = 360;
+const ARM_STIFFNESS = 2500;
+const ARM_DAMPING = 150;
+
+const WALK_SPEED = 3.5;
+const RUN_SPEED = 6;
+const GROUND_ACCEL = 12;
+const AIR_ACCEL = 2;
+const JUMP_SPEED = 5;
+const JUMP_COOLDOWN = 0.4;
+/** The pelvis spring only works if ground is within this distance below it. */
+const GROUND_REACH = 1.2;
+const HOVER_STIFFNESS = 120;
+const HOVER_DAMPING = 14;
+/** How far the body crouches and bends forward when looking straight down. */
+const MAX_CROUCH = 0.45;
+const MAX_BEND = 1.2;
+const STRIDE_PER_METRE = 3.2;
+const GRAVITY = 9.81;
+
+const ARM_PARTS = new Set<PartName>(["upperArmL", "forearmL", "upperArmR", "forearmR"]);
+const UP = new THREE.Vector3(0, 1, 0);
+const DOWN = new THREE.Vector3(0, -1, 0);
+const X_AXIS = new THREE.Vector3(1, 0, 0);
+
+export type HandSide = "left" | "right";
+
+export interface HandHold {
+  joint: RAPIER.ImpulseJoint;
+  body: RAPIER.RigidBody;
+  collider: RAPIER.Collider;
+}
+
+export interface Hand {
+  side: HandSide;
+  forearm: RAPIER.RigidBody;
+  hold: HandHold | null;
+  /** Button held this tick. */
+  reaching: boolean;
+}
+
+export interface Part {
+  name: PartName;
+  body: RAPIER.RigidBody;
+  collider: RAPIER.Collider;
+  shape: PartShape;
+}
+
+function quatFromAxisAngle(axis: THREE.Vector3, angle: number): THREE.Quaternion {
+  return new THREE.Quaternion().setFromAxisAngle(axis, angle);
+}
+
+function bodyQuat(body: RAPIER.RigidBody): THREE.Quaternion {
+  const r = body.rotation();
+  return new THREE.Quaternion(r.x, r.y, r.z, r.w);
+}
+
+function bodyPos(body: RAPIER.RigidBody): THREE.Vector3 {
+  const t = body.translation();
+  return new THREE.Vector3(t.x, t.y, t.z);
+}
+
+/** Change in angular velocity that turns a body towards a target: blend × (gain × rotation still needed − current). */
+function steerDelta(body: RAPIER.RigidBody, target: THREE.Quaternion, gain: number, blend: number): THREE.Vector3 {
+  const error = target.clone().multiply(bodyQuat(body).invert());
+  if (error.w < 0) error.set(-error.x, -error.y, -error.z, -error.w);
+  const w = Math.min(1, error.w);
+  const angle = 2 * Math.acos(w);
+  // Clamped: rounding can push w a hair past 1, and sqrt of a negative is NaN.
+  const s = Math.sqrt(Math.max(0, 1 - w * w));
+  const desired = s < 1e-4 ? new THREE.Vector3() : new THREE.Vector3(error.x, error.y, error.z).multiplyScalar((angle * gain) / s);
+  const current = body.angvel();
+  return desired.sub(new THREE.Vector3(current.x, current.y, current.z)).multiplyScalar(blend);
+}
+
+/**
+ * Balance: turn a body towards a target orientation by nudging its angular velocity directly.
+ * Nothing pushes back, as if the player were bracing against the ground. Used for the torso and head.
+ */
+function steer(body: RAPIER.RigidBody, target: THREE.Quaternion, gain: number, blend: number): void {
+  const delta = steerDelta(body, target, gain, blend);
+  const w = body.angvel();
+  body.setAngvel({ x: w.x + delta.x, y: w.y + delta.y, z: w.z + delta.z }, true);
+}
+
+/**
+ * Muscle: turn a limb towards a target orientation with a torque, pushing its parent the other way.
+ * Unlike steer, this can't move the body as a whole, so limbs can't twist the pelvis or chest around.
+ */
+function flex(limb: RAPIER.RigidBody, parent: RAPIER.RigidBody, target: THREE.Quaternion, gain: number, blend: number): void {
+  const delta = steerDelta(limb, target, gain, blend);
+  const I = limb.effectiveAngularInertia();
+  const torque = {
+    x: I.m11 * delta.x + I.m12 * delta.y + I.m13 * delta.z,
+    y: I.m12 * delta.x + I.m22 * delta.y + I.m23 * delta.z,
+    z: I.m13 * delta.x + I.m23 * delta.y + I.m33 * delta.z,
+  };
+  limb.applyTorqueImpulse(torque, true);
+  parent.applyTorqueImpulse({ x: -torque.x, y: -torque.y, z: -torque.z }, true);
+}
+
+export class Ragdoll {
+  readonly parts = new Map<PartName, Part>();
+  readonly hands: Record<HandSide, Hand>;
+  readonly totalMass: number;
+  grounded = false;
+  /** Horizontal speed of the pelvis. */
+  speed = 0;
+  private stride = 0;
+  private jumpCooldown = 0;
+
+  constructor(
+    private readonly world: RAPIER.World,
+    spawn: THREE.Vector3,
+    yaw: number,
+  ) {
+    const facing = quatFromAxisAngle(UP, yaw);
+    const place = (offset: [number, number, number]) => new THREE.Vector3(...offset).applyQuaternion(facing).add(spawn);
+
+    let total = 0;
+    for (const [name, spec] of Object.entries(PARTS) as [PartName, PartSpec][]) {
+      const p = place(spec.offset);
+      const body = world.createRigidBody(
+        RAPIER.RigidBodyDesc.dynamic()
+          .setTranslation(p.x, p.y, p.z)
+          .setRotation(facing)
+          .setLinearDamping(0.1)
+          .setAngularDamping(ARM_PARTS.has(name) ? 4 : 1)
+          .setCcdEnabled(name === "forearmL" || name === "forearmR"),
+      );
+      const { shape } = spec;
+      const desc = (shape.type === "ball" ? RAPIER.ColliderDesc.ball(shape.radius) : RAPIER.ColliderDesc.capsule(shape.halfHeight, shape.radius))
+        .setMass(spec.mass)
+        .setFriction(0.8)
+        .setActiveHooks(RAPIER.ActiveHooks.FILTER_CONTACT_PAIRS);
+      // Legs collide with nothing.
+      if (!spec.solid) desc.setCollisionGroups(0);
+      const collider = world.createCollider(desc, body);
+      this.parts.set(name, { name, body, collider, shape });
+      total += spec.mass;
+    }
+    this.totalMass = total;
+
+    for (const [parentName, childName, at] of JOINTS) {
+      const parent = this.part(parentName);
+      const child = this.part(childName);
+      const anchor = new THREE.Vector3(...at);
+      const a1 = anchor.clone().sub(new THREE.Vector3(...PARTS[parentName].offset));
+      const a2 = anchor.clone().sub(new THREE.Vector3(...PARTS[childName].offset));
+      const joint = world.createImpulseJoint(RAPIER.JointData.spherical(a1, a2), parent.body, child.body, true);
+      joint.setContactsEnabled(false);
+    }
+
+    this.hands = {
+      left: { side: "left", forearm: this.part("forearmL").body, hold: null, reaching: false },
+      right: { side: "right", forearm: this.part("forearmR").body, hold: null, reaching: false },
+    };
+  }
+
+  part(name: PartName): Part {
+    return this.parts.get(name)!;
+  }
+
+  owns(collider: RAPIER.Collider): boolean {
+    for (const part of this.parts.values()) if (part.collider.handle === collider.handle) return true;
+    return false;
+  }
+
+  /** Where the feet would be if standing straight: pelvis position minus standing height. */
+  feet(out = new THREE.Vector3()): THREE.Vector3 {
+    const t = this.part("pelvis").body.translation();
+    return out.set(t.x, t.y - STAND_HEIGHT, t.z);
+  }
+
+  handPosition(side: HandSide): THREE.Vector3 {
+    const forearm = this.hands[side].forearm;
+    return HAND_LOCAL.clone().applyQuaternion(bodyQuat(forearm)).add(bodyPos(forearm));
+  }
+
+  /** Apply this tick's balance, movement and arm forces. Call before world.step(). */
+  control(input: PlayerInput, dt: number): void {
+    const own = (c: RAPIER.Collider) => !this.owns(c);
+    const pelvis = this.part("pelvis").body;
+    const chest = this.part("chest").body;
+    const pelvisPos = bodyPos(pelvis);
+
+    // How far down the player is looking: 0 level or up, 1 straight down.
+    const lookDown = THREE.MathUtils.clamp(-input.pitch / 1.2, 0, 1);
+    const crouch = lookDown * MAX_CROUCH;
+    const bend = lookDown * MAX_BEND;
+    const facing = quatFromAxisAngle(UP, input.yaw);
+
+    // Ground spring under the pelvis.
+    const hit = this.world.castRay(new RAPIER.Ray(pelvisPos, DOWN), GROUND_REACH + 0.3, true, undefined, undefined, undefined, undefined, own);
+    const groundDistance = hit ? hit.timeOfImpact : Infinity;
+    this.grounded = groundDistance <= GROUND_REACH;
+    const v = pelvis.linvel();
+    if (this.grounded) {
+      const lift = this.totalMass * (GRAVITY + HOVER_STIFFNESS * (STAND_HEIGHT - crouch - groundDistance) - HOVER_DAMPING * v.y);
+      const force = THREE.MathUtils.clamp(lift, 0, this.totalMass * GRAVITY * 3);
+      pelvis.applyImpulse({ x: 0, y: force * dt, z: 0 }, true);
+      // Standing on something loose pushes it down.
+      const under = hit!.collider.parent();
+      if (under?.isDynamic()) under.applyImpulseAtPoint({ x: 0, y: -force * dt * 0.5, z: 0 }, { x: pelvisPos.x, y: pelvisPos.y - groundDistance, z: pelvisPos.z }, true);
+    }
+
+    // Walking: accelerate the pelvis towards the wished velocity.
+    const forward = new THREE.Vector3(-Math.sin(input.yaw), 0, -Math.cos(input.yaw));
+    const right = new THREE.Vector3(-forward.z, 0, forward.x);
+    const wish = forward.multiplyScalar(input.moveZ).addScaledVector(right, input.moveX);
+    if (wish.lengthSq() > 1) wish.normalize();
+    wish.multiplyScalar(input.run ? RUN_SPEED : WALK_SPEED);
+    const accel = this.grounded ? GROUND_ACCEL : AIR_ACCEL;
+    pelvis.applyImpulse(
+      { x: (wish.x - v.x) * accel * this.totalMass * dt, y: 0, z: (wish.z - v.z) * accel * this.totalMass * dt },
+      true,
+    );
+    this.speed = Math.hypot(v.x, v.z);
+
+    this.jumpCooldown = Math.max(0, this.jumpCooldown - dt);
+    if (input.jump && this.grounded && this.jumpCooldown === 0) {
+      for (const part of this.parts.values()) {
+        const lv = part.body.linvel();
+        part.body.setLinvel({ x: lv.x, y: Math.max(lv.y, 0) + JUMP_SPEED, z: lv.z }, true);
+      }
+      this.jumpCooldown = JUMP_COOLDOWN;
+    }
+
+    // Posture.
+    const bent = facing.clone().multiply(quatFromAxisAngle(X_AXIS, -bend));
+    steer(pelvis, facing, 14, 0.4);
+    steer(chest, bent, 14, 0.5);
+    steer(this.part("head").body, bent.clone().multiply(quatFromAxisAngle(X_AXIS, Math.max(input.pitch, -0.3) * 0.6)), 10, 0.3);
+
+    // Legs: swing with distance travelled, knees bend when crouching. Steered relative to the pelvis so they
+    // follow it instead of twisting it.
+    const pelvisQuat = bodyQuat(pelvis);
+    this.stride += (this.grounded ? this.speed : 0) * STRIDE_PER_METRE * dt;
+    const swing = this.grounded ? Math.min(this.speed / WALK_SPEED, 1.4) * 0.55 : 0.4;
+    for (const [thigh, shin, phase] of [
+      ["thighL", "shinL", 0],
+      ["thighR", "shinR", Math.PI],
+    ] as const) {
+      const s = Math.sin(this.stride + phase) * swing;
+      const knee = Math.max(0, -Math.cos(this.stride + phase)) * swing * 1.2;
+      const hip = s + crouch * 2.2;
+      const thighBody = this.part(thigh).body;
+      flex(thighBody, pelvis, pelvisQuat.clone().multiply(quatFromAxisAngle(X_AXIS, hip)), 16, 0.4);
+      flex(this.part(shin).body, thighBody, pelvisQuat.clone().multiply(quatFromAxisAngle(X_AXIS, hip - knee - crouch * 4)), 16, 0.4);
+    }
+
+    // Arms.
+    const aim = lookDirection(input.yaw, input.pitch);
+    const chestQuat = bodyQuat(chest);
+    for (const hand of Object.values(this.hands)) {
+      hand.reaching = hand.side === "left" ? input.grabLeft : input.grabRight;
+      const sign = hand.side === "left" ? -1 : 1;
+      const upper = this.part(hand.side === "left" ? "upperArmL" : "upperArmR").body;
+
+      if (!hand.reaching) {
+        // Hang loose.
+        flex(upper, chest, facing, 3, 0.05);
+        flex(hand.forearm, upper, facing, 3, 0.05);
+        continue;
+      }
+
+      const shoulder = new THREE.Vector3(sign * SHOULDER_X, SHOULDER_Y - 1.35, 0).applyQuaternion(chestQuat).add(bodyPos(chest));
+      const target = shoulder.clone().addScaledVector(aim, ARM_LENGTH);
+      const pointing = new THREE.Quaternion().setFromUnitVectors(DOWN, aim);
+      flex(upper, chest, pointing, 14, 0.3);
+      flex(hand.forearm, upper, pointing, 14, 0.3);
+
+      // Pull the hand towards the target, and the chest the opposite way.
+      const tip = this.handPosition(hand.side);
+      const fv = hand.forearm.linvel();
+      const force = target
+        .sub(tip)
+        .multiplyScalar(ARM_STIFFNESS)
+        .addScaledVector(new THREE.Vector3(fv.x, fv.y, fv.z), -ARM_DAMPING);
+      if (force.length() > HAND_STRENGTH) force.setLength(HAND_STRENGTH);
+      force.multiplyScalar(dt);
+      hand.forearm.applyImpulseAtPoint(force, tip, true);
+      chest.applyImpulseAtPoint(force.negate(), shoulder, true);
+    }
+  }
+
+  /** After the physics step: grab with reaching hands that touch something, let go with released ones. */
+  updateGrips(canGrab: (collider: RAPIER.Collider) => boolean): void {
+    for (const hand of Object.values(this.hands)) {
+      if (!hand.reaching) {
+        this.release(hand.side);
+        continue;
+      }
+      if (hand.hold) continue;
+      const tip = this.handPosition(hand.side);
+      const touched = this.world.intersectionWithShape(
+        tip,
+        { x: 0, y: 0, z: 0, w: 1 },
+        new RAPIER.Ball(HAND_GRAB_RADIUS),
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        (c) => !this.owns(c) && canGrab(c),
+      );
+      const body = touched?.parent();
+      if (touched && body) this.attach(hand, touched, body, tip);
+    }
+  }
+
+  /** Stick a hand to a body at a world point. */
+  attach(hand: Hand, collider: RAPIER.Collider, body: RAPIER.RigidBody, point: THREE.Vector3): void {
+    this.release(hand.side);
+    const local = point.clone().sub(bodyPos(body)).applyQuaternion(bodyQuat(body).invert());
+    const joint = this.world.createImpulseJoint(RAPIER.JointData.spherical(HAND_LOCAL, local), hand.forearm, body, true);
+    hand.hold = { joint, body, collider };
+  }
+
+  release(side: HandSide): void {
+    const hand = this.hands[side];
+    if (!hand.hold) return;
+    this.world.removeImpulseJoint(hand.hold.joint, true);
+    hand.hold = null;
+  }
+
+  dispose(): void {
+    this.release("left");
+    this.release("right");
+    for (const part of this.parts.values()) this.world.removeRigidBody(part.body);
+  }
+}
