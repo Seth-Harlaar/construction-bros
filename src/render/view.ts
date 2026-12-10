@@ -1,0 +1,81 @@
+import * as THREE from "three";
+import { cameraPose } from "../game/camera";
+import type { Sim } from "../game/sim";
+
+/** Draws the Sim. Reads state only; never changes it. */
+export class GameView {
+  readonly renderer: THREE.WebGLRenderer;
+  readonly scene = new THREE.Scene();
+  readonly camera = new THREE.PerspectiveCamera(65, 1, 0.1, 500);
+  private readonly playerMeshes = new Map<string, THREE.Object3D>();
+  private readonly feet = new THREE.Vector3();
+
+  constructor(container: HTMLElement, private readonly sim: Sim, private readonly localPlayerId: string) {
+    this.renderer = new THREE.WebGLRenderer({ antialias: true });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(this.renderer.domElement);
+
+    this.scene.background = new THREE.Color(0x9fd3f0);
+    this.scene.fog = new THREE.Fog(0x9fd3f0, 40, 90);
+    this.scene.add(new THREE.HemisphereLight(0xffffff, 0x8a7a5a, 1.1));
+    const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+    sun.position.set(15, 25, 10);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, far: 80 });
+    this.scene.add(sun);
+
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(100, 100).rotateX(-Math.PI / 2),
+      new THREE.MeshStandardMaterial({ color: 0xc8a878 }),
+    );
+    ground.receiveShadow = true;
+    this.scene.add(ground);
+
+    this.resize();
+    window.addEventListener("resize", () => this.resize());
+  }
+
+  private resize(): void {
+    this.camera.aspect = window.innerWidth / window.innerHeight;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setSize(window.innerWidth, window.innerHeight);
+  }
+
+  private playerMesh(id: string): THREE.Object3D {
+    let mesh = this.playerMeshes.get(id);
+    if (!mesh) {
+      // Placeholder until the character model goes in: a capsule with a nose so facing is visible.
+      const material = new THREE.MeshStandardMaterial({ color: 0xf2b134 });
+      mesh = new THREE.Group();
+      const capsule = new THREE.Mesh(new THREE.CapsuleGeometry(0.35, 1.0, 4, 12), material);
+      capsule.position.y = 0.85;
+      const nose = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.15, 0.3), material);
+      nose.position.set(0, 1.4, -0.35);
+      for (const m of [capsule, nose]) m.castShadow = true;
+      mesh.add(capsule, nose);
+      this.scene.add(mesh);
+      this.playerMeshes.set(id, mesh);
+    }
+    return mesh;
+  }
+
+  render(): void {
+    for (const player of this.sim.players.values()) {
+      const mesh = this.playerMesh(player.id);
+      player.body.feet(mesh.position);
+      mesh.rotation.y = player.input.yaw;
+    }
+
+    const local = this.sim.players.get(this.localPlayerId);
+    if (local) {
+      const pose = cameraPose(local.body.feet(this.feet), local.input.yaw, local.input.pitch);
+      this.camera.position.copy(pose.position);
+      this.camera.lookAt(pose.position.clone().add(pose.direction));
+    }
+
+    this.renderer.render(this.scene, this.camera);
+  }
+}
