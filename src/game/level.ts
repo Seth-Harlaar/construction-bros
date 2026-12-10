@@ -6,7 +6,7 @@ export type WeightClass = "light" | "medium" | "heavy";
 export const WEIGHT_MASS: Record<WeightClass, number> = {
   light: 18,
   medium: 55,
-  heavy: 130,
+  heavy: 120,
 };
 
 /** A shape of piece. Pieces of the same kind are interchangeable and fit the same slots. */

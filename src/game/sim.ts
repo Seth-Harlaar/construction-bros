@@ -1,17 +1,32 @@
 import RAPIER from "@dimforge/rapier3d-compat";
 import * as THREE from "three";
+import { GRIP_REACH, Grip, HELD_ANGULAR_DAMPING } from "../physics/grab";
 import { PlayerBody } from "../physics/player";
+import { cameraPose, lookDirection } from "./camera";
 import { emptyInput, type PlayerInput } from "./input";
 import type { LevelData, SlotDef } from "./level";
-import { Piece } from "./piece";
+import { LOOSE_ANGULAR_DAMPING, Piece } from "./piece";
 
 export const TICK_RATE = 60;
 export const DT = 1 / TICK_RATE;
+
+const CHEST_HEIGHT = 1.2;
+/** How far the aim ray looks from the camera. Hits still have to be within GRIP_REACH of the player. */
+const AIM_RAY_LENGTH = 15;
+
+export interface Aim {
+  piece: Piece;
+  point: THREE.Vector3;
+}
 
 export interface SimPlayer {
   id: string;
   body: PlayerBody;
   input: PlayerInput;
+  /** The piece under the crosshair, if it is within reach. */
+  aim: Aim | null;
+  grip: Grip | null;
+  wasGrabbing: boolean;
 }
 
 /**
@@ -44,7 +59,14 @@ export class Sim {
   }
 
   addPlayer(id: string, spawn: THREE.Vector3): SimPlayer {
-    const player = { id, body: new PlayerBody(this.world, spawn), input: emptyInput() };
+    const player: SimPlayer = {
+      id,
+      body: new PlayerBody(this.world, spawn),
+      input: emptyInput(),
+      aim: null,
+      grip: null,
+      wasGrabbing: false,
+    };
     this.players.set(id, player);
     return player;
   }
@@ -64,8 +86,72 @@ export class Sim {
     return undefined;
   }
 
+  /** Number of players holding each piece. */
+  carriers(): Map<Piece, number> {
+    const counts = new Map<Piece, number>();
+    for (const player of this.players.values()) {
+      if (player.grip) counts.set(player.grip.piece, (counts.get(player.grip.piece) ?? 0) + 1);
+    }
+    return counts;
+  }
+
   step(): void {
-    for (const player of this.players.values()) player.body.move(player.input, DT);
+    for (const player of this.players.values()) {
+      const { input } = player;
+      player.aim = this.aimFor(player);
+
+      if (input.grab && !player.wasGrabbing && !player.grip) this.tryGrab(player);
+      else if (!input.grab && player.grip) this.release(player);
+      player.wasGrabbing = input.grab;
+
+      const held = player.grip?.piece.collider;
+      player.body.move(input, DT, held && ((c) => c.handle === held.handle));
+    }
+
+    const carriers = this.carriers();
+    for (const player of this.players.values()) {
+      const grip = player.grip;
+      if (!grip) continue;
+      const target = chest(player).addScaledVector(lookDirection(player.input.yaw, player.input.pitch), grip.holdDistance);
+      if (!grip.apply(target, carriers.get(grip.piece)!, player.input.rotate, DT)) this.release(player);
+    }
+
     this.world.step();
   }
+
+  private aimFor(player: SimPlayer): Aim | null {
+    const { input } = player;
+    const pose = cameraPose(player.body.feet(), input.yaw, input.pitch);
+    const ray = new RAPIER.Ray(pose.position, pose.direction);
+    const hit = this.world.castRay(ray, AIM_RAY_LENGTH, true, undefined, undefined, undefined, player.body.body);
+    if (!hit) return null;
+    const piece = this.pieceForCollider(hit.collider);
+    if (!piece) return null;
+    const point = pose.position.addScaledVector(pose.direction, hit.timeOfImpact);
+    if (point.distanceTo(chest(player)) > GRIP_REACH) return null;
+    return { piece, point };
+  }
+
+  private tryGrab(player: SimPlayer): void {
+    if (player.aim) this.grab(player, player.aim.piece, player.aim.point);
+  }
+
+  /** Grab a piece at a world point. Normally driven by the aim ray; public so tests can grab directly. */
+  grab(player: SimPlayer, piece: Piece, point: THREE.Vector3): void {
+    if (piece.state === "locked") return;
+    player.grip = new Grip(piece, point, chest(player));
+    player.wasGrabbing = true;
+    piece.body.setAngularDamping(HELD_ANGULAR_DAMPING);
+  }
+
+  private release(player: SimPlayer): void {
+    const piece = player.grip?.piece;
+    player.grip = null;
+    if (piece && !this.carriers().has(piece)) piece.body.setAngularDamping(LOOSE_ANGULAR_DAMPING);
+  }
+}
+
+function chest(player: SimPlayer): THREE.Vector3 {
+  const feet = player.body.feet();
+  return feet.setY(feet.y + CHEST_HEIGHT);
 }
