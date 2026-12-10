@@ -11,24 +11,24 @@ Progress tracker, grouped by area. Checked items are done and committed. Design 
 - [x] README with run instructions
 
 ## Player Body & Movement (active ragdoll)
-- [x] ~~Capsule player with walk, run, jump~~ (to be replaced by the ragdoll)
+- [x] ~~Capsule player with walk, run, jump~~ (replaced by the ragdoll)
 - [x] Third-person over-the-shoulder camera with mouse look
-- [ ] Ragdoll body: pelvis, chest, head, upper/lower arms, upper/lower legs, jointed
-- [ ] Balance: stays upright, faces where the camera looks, wobbles when pushed
-- [ ] Walking and running driven by forces, with procedural leg swing
-- [ ] Jumping
-- [ ] Bending over when looking down, standing back up when looking up
-- [ ] Simple shape-people visuals with a colour per player
-- [ ] Camera follows the ragdoll smoothly
+- [x] Ragdoll body: pelvis, chest, head, upper/lower arms, upper/lower legs, jointed
+- [x] Balance: stays upright, faces where the camera looks, wobbles when pushed
+- [x] Walking and running driven by forces, with procedural leg swing
+- [x] Jumping
+- [x] Bending over when looking down, standing back up when looking up
+- [x] Simple shape-people visuals with a colour per player
+- [x] Camera follows the ragdoll smoothly
 - [ ] Knocked down when hit hard, then gets back up
 - [ ] Players can bump and shove each other
 
 ## Arms & Grabbing
-- [ ] Left/right mouse raise the left/right arm towards where you aim
-- [ ] A raised hand sticks to whatever it touches (pieces, ground, walls, other players)
-- [ ] Hands stay stuck until that button is released
-- [ ] Carrying: pieces hang from the hands holding them
-- [ ] Weight comes from limited arm strength: light = 1 player, medium = 2, heavy = 3
+- [x] Left/right mouse raise the left/right arm towards where you aim
+- [x] A raised hand sticks to whatever it touches (pieces, ground, walls, other players)
+- [x] Hands stay stuck until that button is released
+- [x] Carrying: pieces hang from the hands holding them
+- [x] Weight comes from limited arm strength: light = 1 player, medium = 2, heavy = 3
 - [ ] Heavy loads pull the carrier down and slow them
 - [ ] Climbing: grab a high point, pull up, walk forward
 - [ ] Hanging from one or two hands
@@ -89,7 +89,8 @@ Progress tracker, grouped by area. Checked items are done and committed. Design 
 - [ ] Material yard area separate from the build site
 - [ ] Site dressing: fence, cranes, containers, trucks (Majadroid, Kenney)
 - [ ] Kenney Building Kit models for walls, floors, roofs
-- [ ] Hard hats and hi-vis on the shape people
+- [x] Hard hats on the shape people
+- [ ] Hi-vis vests
 - [ ] Lighting and sky polish
 
 ## Audio
@@ -100,7 +101,7 @@ Progress tracker, grouped by area. Checked items are done and committed. Design 
 ## Controls & UI
 - [x] Mouse look with pointer lock
 - [x] HUD: progress, aim prompts, lock progress bar, controls help, click-to-play
-- [ ] Update HUD and help for two-handed grabbing
+- [x] Update HUD and help for two-handed grabbing
 - [ ] Ping a location
 - [ ] Emotes / shouts (1–4)
 - [ ] Settings: mouse sensitivity, invert Y

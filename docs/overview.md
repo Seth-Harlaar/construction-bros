@@ -57,22 +57,26 @@ A sloppy co-op construction game where the team builds a building together from 
 ## Controls
 Desktop only (keyboard and mouse).
 
-| Action               | Keyboard/Mouse            |
-|----------------------|---------------------------|
-| Move                 | WASD                      |
-| Jump                 | Space                     |
-| Look                 | Mouse                     |
-| Grab / release       | Left mouse (hold)         |
-| Rotate held piece    | Scroll / Q-E tap          |
-| Lock / unlock (tool) | Hold E                    |
-| Read drawings        | Tab (while holding them)  |
-| Ping location        | Middle mouse / F          |
-| Emote / shout        | 1–4                       |
+| Action                        | Keyboard/Mouse            |
+|-------------------------------|---------------------------|
+| Move                          | WASD                      |
+| Run                           | Shift                     |
+| Jump                          | Space                     |
+| Look                          | Mouse                     |
+| Bend over / stand up          | Look down / up            |
+| Reach and grab with left hand | Hold left mouse           |
+| Reach and grab with right hand| Hold right mouse          |
+| Lock / unlock (tool)          | Hold E                    |
+| Read drawings                 | Tab (while holding them)  |
+| Ping location                 | Middle mouse / F          |
+| Emote / shout                 | 1–4                       |
 
-- **Camera (proposed)**: Third person, so players can see what they're carrying and watch each other fail.
-- **Carrying**: Grabbing attaches the player's hand to the point they clicked on the piece. With several carriers the piece hangs from several points, so it swings and tips in funny ways.
-- **Grab anything**: Players can grab other players and any surface. To climb, a player grabs a high point and walks forward.
-- **Ragdoll**: A player hit by a fast-moving piece ragdolls for about 2s.
+- **Camera**: Third person, so players can see what they're carrying and watch each other fail.
+- **Body**: Players are active ragdolls: physics bodies that hold themselves upright, wobble when knocked, and bend over when looking down. They look like simple shape people in hard hats.
+- **Hands**: Each mouse button raises one arm towards where the player aims. A raised hand sticks to whatever it touches (pieces, the ground, walls, other players) and stays stuck until that button is released.
+- **Carrying**: Pieces hang from the hands holding them. Arm strength is limited, so heavier pieces need more people: light = 1, medium = 2, heavy = 3.
+- **Climbing**: Grab something high with both hands and pull up.
+- **Ragdoll**: A player hit by a fast-moving piece goes limp for about 2s.
 
 ## Multiplayer & Hosting
 - **Browser only**. One player hosts and the others join with a 4–6 character room code.

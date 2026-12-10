@@ -18,16 +18,17 @@ Click the game to capture the mouse; Esc releases it.
 | Action | Input |
 |--------|-------|
 | Move / run / jump | WASD / Shift / Space |
-| Grab and carry | Hold left mouse |
-| Spin held piece | Scroll, or Q / R |
+| Bend over / stand up | Look down / up |
+| Reach and grab with left / right hand | Hold left / right mouse |
 | Lock a snapped piece | Hold E (5 s) |
 | Pry a locked piece loose | Hold E (8 s) |
+
+A raised hand sticks to whatever it touches until you let go of that button. Light pieces need one person, medium two, heavy three.
 
 ## Layout
 
 - `src/game/` — the simulation (host only): level data, pieces, snapping, locking, scoring
-- `src/physics/` — player controller and grabbing
-- `src/render/` — Three.js view, piece meshes, characters
+- `src/physics/` — the ragdoll player: balance, walking, arms and grabbing
+- `src/render/` — Three.js view, piece meshes, shape people
 - `src/ui/` — controls, HUD, styles
 - `src/levels/` — level JSON
-- `public/models/` — CC0 models in use (see `CREDITS.md`)

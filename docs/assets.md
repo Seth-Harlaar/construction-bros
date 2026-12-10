@@ -17,7 +17,7 @@ Every pack below includes a CC0 license file (free for commercial use, no attrib
 ### Characters & Animations
 | Pack | Formats | Contents |
 |------|---------|----------|
-| KayKit Adventurers 2.0 (free) | glTF, glb | Barbarian, Knight, Mage, Ranger, Rogue, Rogue Hooded. Medium rig. **Player characters.** |
+| KayKit Adventurers 2.0 (free) | glTF, glb | Barbarian, Knight, Mage, Ranger, Rogue, Rogue Hooded. Medium rig. Not used: players are simple shape-people ragdolls. |
 | KayKit Character Animations 1.1 | glb | Animation sets for the medium and large rigs: basic and advanced movement, general, tools, simulation, combat, special. Includes two mannequins. |
 
 ### Building Pieces
