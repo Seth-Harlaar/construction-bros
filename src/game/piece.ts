@@ -4,6 +4,15 @@ import { WEIGHT_MASS, type PieceDef, type PieceKind, type Vec3 } from "./level";
 
 export type PieceState = "loose" | "snapped" | "locked";
 
+/** A snapping piece moving from where it was into its slot. */
+export interface Slide {
+  from: THREE.Vector3;
+  fromRotation: THREE.Quaternion;
+  to: THREE.Vector3;
+  toRotation: THREE.Quaternion;
+  startTick: number;
+}
+
 export const LOOSE_ANGULAR_DAMPING = 0.3;
 /** Contact force (N) from something hitting a snapped piece that knocks it loose. */
 export const KNOCK_FORCE = 2500;
@@ -24,6 +33,8 @@ export class Piece {
   unsnappedTick = -Infinity;
   /** A slot this piece was pulled out of; it won't snap back into it until it has been moved clear. */
   leaveSlotId: string | null = null;
+  /** Set while the piece slides into its slot after snapping. */
+  slide: Slide | null = null;
   /** 0 to 1 towards locking (if snapped) or unlocking (if locked). Resets whenever the state changes. */
   progress = 0;
 

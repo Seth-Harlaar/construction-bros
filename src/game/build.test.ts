@@ -127,6 +127,55 @@ describe("any way round", () => {
   });
 });
 
+describe("sliding into place", () => {
+  it("slides a snapping piece into its slot instead of teleporting", () => {
+    const sim = new Sim(sandbox);
+    const floor = sim.pieces.get("F1")!;
+    floor.body.setTranslation({ x: 1, y: 0.1, z: 0 }, true);
+    floor.body.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
+    let snappedAt = -1;
+    for (let i = 0; i < TICK_RATE && snappedAt < 0; i++) {
+      sim.step();
+      if (floor.state === "snapped") snappedAt = i;
+    }
+    expect(snappedAt).toBeGreaterThanOrEqual(0);
+    // Partway there a couple of ticks later, then exactly in place and fixed once the slide is done.
+    run(sim, 0.1);
+    expect(floor.position().x).toBeGreaterThan(0.01);
+    expect(floor.position().x).toBeLessThan(0.99);
+    run(sim, 0.5);
+    expect(floor.position().x).toBeCloseTo(0, 4);
+    expect(floor.body.isFixed()).toBe(true);
+  });
+
+  it("shoves the player holding a wall aside instead of trapping them in it", () => {
+    const sim = new Sim(sandbox);
+    dropNear(sim, sim.pieces.get("F1")!, "floor");
+    run(sim, 0.5);
+    // Standing right on the front wall's line, holding the wall upright just inside the shed.
+    const player = sim.addPlayer("p", new THREE.Vector3(0, 0.2, 1.6));
+    run(sim, 1);
+    const wall = sim.pieces.get("W1")!;
+    wall.body.setTranslation({ x: 0, y: 1.2, z: 0.85 }, true);
+    wall.body.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
+    sim.setInput("p", { ...emptyInput(), grabLeft: true, grabRight: true });
+    for (const side of ["left", "right"] as const) {
+      const hand = player.ragdoll.handPosition(side);
+      sim.grab(player, side, wall, new THREE.Vector3(hand.x, hand.y, 0.925));
+    }
+    run(sim, 1);
+    expect(wall.slotId).toBe("wall-front");
+
+    // Let go and walk back out, away from the shed: nothing is stuck through the wall.
+    sim.setInput("p", { ...emptyInput(), moveZ: -1 });
+    run(sim, 2);
+    expect(player.ragdoll.feet().z).toBeGreaterThan(4);
+    for (const part of player.ragdoll.parts.values()) {
+      expect(part.body.translation().z, `${part.name} should be outside the wall`).toBeGreaterThan(1.5);
+    }
+  });
+});
+
 describe("snapped pieces stay put", () => {
   /** The shed floor and front wall, snapped in. */
   function floorAndWall(): Sim {

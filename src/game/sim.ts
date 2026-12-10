@@ -24,6 +24,11 @@ const SNAP_MAX_SPEED = 2;
 const PULL_STRAIN = 0.9;
 /** ...and pulls it out after keeping that up for this long. */
 const PULL_TICKS = Math.round(TICK_RATE * 0.3);
+/**
+ * A snapping piece slides into its slot over this long rather than teleporting, so it shoves anyone in the
+ * way aside instead of appearing inside them.
+ */
+export const SNAP_SLIDE_TICKS = Math.round(TICK_RATE * 0.3);
 /** A piece knocked out of a slot can't snap again for this long. */
 const RESNAP_DELAY_TICKS = TICK_RATE;
 
@@ -153,9 +158,11 @@ export class Sim {
       player.ragdoll.control(player.input, DT);
     }
     this.updateLocking();
+    this.updateSlides();
 
     this.world.step(this.eventQueue, this.hooks);
 
+    this.finishSlides();
     this.updateKnocks();
     this.updatePulls();
     for (const player of this.players.values()) player.ragdoll.updateGrips(() => true);
@@ -230,7 +237,7 @@ export class Sim {
         [b, a],
       ]) {
         const piece = this.pieceByCollider.get(mine);
-        if (piece?.state === "snapped" && !this.ownerByCollider.has(other)) knocked.add(piece);
+        if (piece?.state === "snapped" && !piece.slide && !this.ownerByCollider.has(other)) knocked.add(piece);
       }
     });
     for (const piece of knocked) this.unsnap(piece, false);
@@ -242,7 +249,7 @@ export class Sim {
     for (const player of this.players.values()) {
       for (const hand of Object.values(player.ragdoll.hands)) {
         const piece = hand.hold && this.pieceByBody.get(hand.hold.body.handle);
-        if (piece?.state === "snapped" && hand.strain >= PULL_STRAIN) pulled.add(piece);
+        if (piece?.state === "snapped" && !piece.slide && hand.strain >= PULL_STRAIN) pulled.add(piece);
       }
     }
     for (const piece of [...this.pulling.keys()]) if (!pulled.has(piece)) this.pulling.delete(piece);
@@ -299,23 +306,52 @@ export class Sim {
     }
   }
 
-  private placeInSlot(piece: Piece, slot: SlotDef, rotation: THREE.Quaternion): void {
-    const { position } = slotTransform(slot);
+  /**
+   * Start sliding the piece into its slot. It moves as a kinematic body, which pushes players and loose
+   * pieces out of the way; finishSlides then fixes it in place.
+   */
+  private snapInto(piece: Piece, slot: SlotDef, rotation: THREE.Quaternion): void {
     const body = piece.body;
-    body.setTranslation(position, true);
-    body.setRotation(rotation, true);
+    piece.slide = {
+      from: piece.position(),
+      fromRotation: piece.rotation(),
+      to: slotTransform(slot).position,
+      toRotation: rotation,
+      startTick: this.tick,
+    };
     body.setLinvel({ x: 0, y: 0, z: 0 }, true);
     body.setAngvel({ x: 0, y: 0, z: 0 }, true);
-  }
-
-  private snapInto(piece: Piece, slot: SlotDef, rotation: THREE.Quaternion): void {
-    this.placeInSlot(piece, slot, rotation);
-    // Held in place until pulled or knocked out; see updatePulls and updateKnocks.
-    piece.body.setBodyType(RAPIER.RigidBodyType.Fixed, true);
+    body.setBodyType(RAPIER.RigidBodyType.KinematicPositionBased, true);
     piece.state = "snapped";
     piece.slotId = slot.id;
     piece.progress = 0;
     this.events.push({ type: "snap", pieceId: piece.id, slotId: slot.id });
+  }
+
+  /** Move sliding pieces along their way into their slots for this tick. */
+  private updateSlides(): void {
+    for (const piece of this.pieces.values()) {
+      const slide = piece.slide;
+      if (!slide) continue;
+      const t = Math.min(1, (this.tick + 1 - slide.startTick) / SNAP_SLIDE_TICKS);
+      // Ease out: quick to start, settling gently into place.
+      const eased = 1 - (1 - t) * (1 - t);
+      piece.body.setNextKinematicTranslation(slide.from.clone().lerp(slide.to, eased));
+      piece.body.setNextKinematicRotation(slide.fromRotation.clone().slerp(slide.toRotation, eased));
+    }
+  }
+
+  /** Pieces that have arrived are held in place until pulled or knocked out (see updatePulls, updateKnocks). */
+  private finishSlides(): void {
+    for (const piece of this.pieces.values()) {
+      const slide = piece.slide;
+      if (!slide || this.tick + 1 - slide.startTick < SNAP_SLIDE_TICKS) continue;
+      const body = piece.body;
+      body.setBodyType(RAPIER.RigidBodyType.Fixed, true);
+      body.setTranslation(slide.to, true);
+      body.setRotation(slide.toRotation, true);
+      piece.slide = null;
+    }
   }
 
   private aimFor(player: SimPlayer): Aim | null {

@@ -48,6 +48,7 @@ Progress tracker, grouped by area. Checked items are done and committed. Design 
 - [x] Snapping works for pieces carried, dropped, pushed or slid into place; held pieces snap and the hands let go
 - [x] Snap distance scales with piece size (half its longest side, minimum 0.6 m)
 - [x] Pieces snap any way round that fills the same space: flipped, back to front, square panels turned, cubes on any face (35° tolerance)
+- [x] Snapping pieces slide into place over 0.3 s, shoving players aside instead of trapping them inside
 - [x] Snapped pieces stay put (even without support) until a player pulls them out or another piece knocks them out
 - [x] Hands released by a snap don't re-grab until the button is let go; a pulled-out piece won't re-snap until moved clear
 - [ ] Snap/lock feedback tuned for ragdoll carrying
