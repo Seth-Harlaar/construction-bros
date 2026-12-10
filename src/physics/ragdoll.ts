@@ -122,6 +122,10 @@ export interface Hand {
   side: HandSide;
   forearm: RAPIER.RigidBody;
   hold: HandHold | null;
+  /** Let go by the game (e.g. a piece snapped in): won't grab again until the button is released. */
+  blocked: boolean;
+  /** How hard the arm pulled last tick, 0 (relaxed) to 1 (full strength). */
+  strain: number;
   /** Button held this tick. */
   reaching: boolean;
 }
@@ -239,8 +243,8 @@ export class Ragdoll {
     }
 
     this.hands = {
-      left: { side: "left", forearm: this.part("forearmL").body, hold: null, reaching: false },
-      right: { side: "right", forearm: this.part("forearmR").body, hold: null, reaching: false },
+      left: { side: "left", forearm: this.part("forearmL").body, hold: null, reaching: false, blocked: false, strain: 0 },
+      right: { side: "right", forearm: this.part("forearmR").body, hold: null, reaching: false, blocked: false, strain: 0 },
     };
   }
 
@@ -344,6 +348,7 @@ export class Ragdoll {
       const sign = hand.side === "left" ? -1 : 1;
       const upper = this.part(hand.side === "left" ? "upperArmL" : "upperArmR").body;
 
+      hand.strain = 0;
       if (!hand.reaching) {
         // Hang loose.
         flex(upper, chest, facing, 3, 0.05);
@@ -365,6 +370,7 @@ export class Ragdoll {
         .multiplyScalar(ARM_STIFFNESS)
         .addScaledVector(new THREE.Vector3(fv.x, fv.y, fv.z), -ARM_DAMPING);
       if (force.length() > HAND_STRENGTH) force.setLength(HAND_STRENGTH);
+      hand.strain = force.length() / HAND_STRENGTH;
       force.multiplyScalar(dt);
       hand.forearm.applyImpulseAtPoint(force, tip, true);
       chest.applyImpulseAtPoint(force.negate(), shoulder, true);
@@ -376,9 +382,10 @@ export class Ragdoll {
     for (const hand of Object.values(this.hands)) {
       if (!hand.reaching) {
         this.release(hand.side);
+        hand.blocked = false;
         continue;
       }
-      if (hand.hold) continue;
+      if (hand.hold || hand.blocked) continue;
       const tip = this.handPosition(hand.side);
       const touched = this.world.intersectionWithShape(
         tip,
@@ -403,8 +410,10 @@ export class Ragdoll {
     hand.hold = { joint, body, collider };
   }
 
-  release(side: HandSide): void {
+  /** @param block keep the hand from grabbing again until its button is released. */
+  release(side: HandSide, block = false): void {
     const hand = this.hands[side];
+    if (block) hand.blocked = true;
     if (!hand.hold) return;
     this.world.removeImpulseJoint(hand.hold.joint, true);
     hand.hold = null;

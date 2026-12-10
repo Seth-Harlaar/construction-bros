@@ -41,10 +41,10 @@ A sloppy co-op construction game where the team builds a building together from 
   Too few carriers means the piece drags along the ground and moves slowly. Carriers have to coordinate which way they walk.
 
 ## Snapping & Locking
-- **Snap**: If a piece is released within a distance and rotation tolerance of its target slot, it snaps into place, shows a highlight, and makes a satisfying *thunk*.
+- **Snap**: When a piece is about halfway onto its ghost (within half its longest side) and lined up within 30°, it snaps into place, shows a highlight, and makes a satisfying *thunk*. This works whether it's carried, dropped, pushed or slid there; anyone holding it lets go.
 - **Support rules**: A piece can only snap if whatever it rests on is already snapped. For example, walls need a floor and roofs need walls. Build order comes out of the physics naturally.
 - **Lock**: A player holds `E` on a snapped piece for about 5s, swinging a hammer, to lock it. Locked pieces become static and can't be knocked loose. Two players hammering the same piece lock it faster.
-- **Unlocked but snapped pieces** can still be bumped out of place by players or other pieces. This is where the slop comes from.
+- **Snapped but unlocked pieces** stay exactly where they are, even with nothing under them, until a player grabs one and pulls it out, or another piece hits it hard enough to knock it loose. Players bumping into them don't move them. A piece pulled out won't snap back into the same slot until it has been moved clear.
 - **Unlocking**: Any player can unlock a piece by holding `E` with a crowbar. It takes longer than locking, so fixing mistakes costs time. There's no grief protection for now.
 - **Wrong piece**: A piece only snaps into the slot it was drawn for. Some slots accept interchangeable parts, such as any wall panel of the same size.
 

@@ -54,17 +54,95 @@ describe("snapping loose pieces", () => {
     run(sim, 2);
     expect(floor.slotId).toBe("floor");
     expect(sim.heldBy(player)).toEqual([]);
+
+    // Still holding both buttons: the hands don't grab it again and pull it back out.
+    run(sim, 2);
+    expect(sim.heldBy(player)).toEqual([]);
+    expect(floor.slotId).toBe("floor");
+
+    // After letting go of the buttons, the hands can grab again.
+    sim.setInput("p", { ...emptyInput(), pitch: -1.2 });
+    run(sim, 0.2);
+    sim.setInput("p", { ...emptyInput(), pitch: -1.2, grabLeft: true, grabRight: true });
+    run(sim, 0.2);
+    expect(player.ragdoll.hands.left.blocked).toBe(false);
+    expect(player.ragdoll.hands.right.blocked).toBe(false);
   });
 
-  it("doesn't snap a knocked-out piece straight back in", () => {
+  it("a player can pull a snapped piece back out, and it won't snap back until moved clear", () => {
     const sim = new Sim(sandbox);
     const floor = sim.pieces.get("F1")!;
     dropNear(sim, floor, "floor");
     run(sim, 0.5);
     expect(floor.state).toBe("snapped");
-    floor.body.setLinvel({ x: 3.5, y: 0, z: 0 }, true);
-    run(sim, 0.4);
+
+    // Stand just off the near edge, bend down and grab it.
+    const player = sim.addPlayer("p", new THREE.Vector3(0, 0, 2.1));
+    run(sim, 1);
+    sim.setInput("p", { ...emptyInput(), pitch: -1.2, grabLeft: true, grabRight: true });
+    run(sim, 1.5);
+    expect(sim.heldBy(player).map((p) => p.id)).toEqual(["F1"]);
+    expect(floor.state).toBe("snapped");
+
+    // Stand up and back away: the hands haul on it and it comes loose.
+    sim.setInput("p", { ...emptyInput(), pitch: 0, grabLeft: true, grabRight: true, moveZ: -1 });
+    run(sim, 1);
     expect(floor.state).toBe("loose");
+    expect(sim.heldBy(player).map((p) => p.id)).toEqual(["F1"]);
+
+    // Dropped close to the slot, it stays out until it has been moved clear.
+    sim.setInput("p", { ...emptyInput(), pitch: 0 });
+    run(sim, 2);
+    expect(floor.state).toBe("loose");
+  });
+});
+
+describe("snapped pieces stay put", () => {
+  /** The shed floor and front wall, snapped in. */
+  function floorAndWall(): Sim {
+    const sim = new Sim(sandbox);
+    dropNear(sim, sim.pieces.get("F1")!, "floor");
+    run(sim, 0.5);
+    dropNear(sim, sim.pieces.get("W1")!, "wall-front");
+    run(sim, 0.5);
+    expect(sim.pieces.get("W1")!.slotId).toBe("wall-front");
+    return sim;
+  }
+
+  it("stays in place even when what it rests on is taken away", () => {
+    const sim = floorAndWall();
+    const floor = sim.pieces.get("F1")!;
+    const wall = sim.pieces.get("W1")!;
+    // Knock the floor loose with a dropped crate, then drag it away.
+    const crate = sim.pieces.get("C1")!;
+    crate.body.setTranslation({ x: -0.8, y: 4, z: -0.5 }, true);
+    run(sim, 1.5);
+    expect(floor.state).toBe("loose");
+    floor.body.setTranslation({ x: 10, y: 0.1, z: 10 }, true);
+    run(sim, 3);
+    expect(wall.slotId).toBe("wall-front");
+    expect(wall.position().y).toBeCloseTo(1.2, 3);
+  });
+
+  it("isn't knocked out by players bumping into it", () => {
+    const sim = floorAndWall();
+    const wall = sim.pieces.get("W1")!;
+    // Run straight into the front wall from outside.
+    sim.addPlayer("p", new THREE.Vector3(0, 0, 4));
+    run(sim, 0.5);
+    sim.setInput("p", { ...emptyInput(), moveZ: 1, run: true });
+    run(sim, 2);
+    expect(wall.slotId).toBe("wall-front");
+  });
+
+  it("is knocked out by a hard hit from another piece", () => {
+    const sim = floorAndWall();
+    const wall = sim.pieces.get("W1")!;
+    const crate = sim.pieces.get("C1")!;
+    crate.body.setTranslation({ x: 0, y: 1.2, z: 4 }, true);
+    crate.body.setLinvel({ x: 0, y: 0, z: -8 }, true);
+    run(sim, 1);
+    expect(wall.state).toBe("loose");
   });
 });
 

@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import type { SlotDef } from "./level";
 import { eulerDegrees } from "./piece";
-import { boxAngleBetween, findSnapSlot, knockedOut, snapDistance } from "./snapping";
+import { boxAngleBetween, findSnapSlot, snapDistance } from "./snapping";
 
 const deg = THREE.MathUtils.radToDeg;
 
@@ -64,18 +64,5 @@ describe("findSnapSlot", () => {
 
   it("skips slots that are already filled", () => {
     expect(findSnapSlot("floor", near, new THREE.Vector3(0, 0.1, 0), upright, slots, (id) => id === "floor")).toBeNull();
-  });
-});
-
-describe("knockedOut", () => {
-  const slot: SlotDef = { id: "floor", kind: "floor", position: [0, 0.1, 0] };
-
-  it("stays snapped through small nudges", () => {
-    expect(knockedOut(new THREE.Vector3(0.1, 0.1, 0), eulerDegrees([0, 10, 0]), slot)).toBe(false);
-  });
-
-  it("comes loose when pushed out", () => {
-    expect(knockedOut(new THREE.Vector3(0.5, 0.1, 0), new THREE.Quaternion(), slot)).toBe(true);
-    expect(knockedOut(new THREE.Vector3(0, 0.1, 0), eulerDegrees([40, 0, 0]), slot)).toBe(true);
   });
 });

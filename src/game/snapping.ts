@@ -9,9 +9,6 @@ import { eulerDegrees } from "./piece";
 const SNAP_DISTANCE_SHARE = 0.5;
 const SNAP_DISTANCE_MIN = 0.6;
 export const SNAP_ANGLE = THREE.MathUtils.degToRad(30);
-/** ...and a snapped piece comes loose if it gets knocked this far out. */
-export const UNSNAP_DISTANCE = 0.35;
-export const UNSNAP_ANGLE = THREE.MathUtils.degToRad(35);
 
 /** A box looks the same after a half turn about any of its axes, so all four of these count as aligned. */
 const BOX_SYMMETRIES = [
@@ -51,15 +48,6 @@ export function withinSnap(position: THREE.Vector3, rotation: THREE.Quaternion, 
   return (
     position.distanceTo(target.position) <= maxDistance &&
     boxAngleBetween(rotation, target.quaternion) <= SNAP_ANGLE
-  );
-}
-
-/** Whether a snapped piece has been knocked far enough out of its slot to come loose. */
-export function knockedOut(position: THREE.Vector3, rotation: THREE.Quaternion, slot: SlotDef): boolean {
-  const target = slotTransform(slot);
-  return (
-    position.distanceTo(target.position) > UNSNAP_DISTANCE ||
-    boxAngleBetween(rotation, target.quaternion) > UNSNAP_ANGLE
   );
 }
 

@@ -5,7 +5,7 @@ import { cameraPose } from "./camera";
 import { emptyInput, type PlayerInput } from "./input";
 import type { LevelData, SlotDef } from "./level";
 import { Piece } from "./piece";
-import { findSnapSlot, knockedOut, slotTransform, snapDistance } from "./snapping";
+import { findSnapSlot, slotTransform, snapDistance } from "./snapping";
 
 export const TICK_RATE = 60;
 export const DT = 1 / TICK_RATE;
@@ -20,6 +20,10 @@ export const LOCK_SECONDS = 5;
 export const UNLOCK_SECONDS = 8;
 /** Loose pieces only snap while moving slower than this (m/s), so things flying past don't get caught. */
 const SNAP_MAX_SPEED = 2;
+/** A hand pulling a snapped piece at this share of its strength or more is trying to pull it out... */
+const PULL_STRAIN = 0.9;
+/** ...and pulls it out after keeping that up for this long. */
+const PULL_TICKS = Math.round(TICK_RATE * 0.3);
 /** A piece knocked out of a slot can't snap again for this long. */
 const RESNAP_DELAY_TICKS = TICK_RATE;
 
@@ -59,6 +63,9 @@ export class Sim {
   /** Which player each ragdoll collider belongs to, so a player's own parts don't collide. */
   private readonly ownerByCollider = new Map<number, string>();
   private readonly hooks: RAPIER.PhysicsHooks;
+  private readonly eventQueue = new RAPIER.EventQueue(true);
+  /** How many ticks in a row each snapped piece has been pulled hard. */
+  private readonly pulling = new Map<Piece, number>();
   private events: SimEvent[] = [];
   tick = 0;
 
@@ -147,8 +154,10 @@ export class Sim {
     }
     this.updateLocking();
 
-    this.world.step(undefined, this.hooks);
+    this.world.step(this.eventQueue, this.hooks);
 
+    this.updateKnocks();
+    this.updatePulls();
     for (const player of this.players.values()) player.ragdoll.updateGrips(() => true);
     this.updateSnapping(this.carriers());
     this.tick++;
@@ -208,36 +217,80 @@ export class Sim {
   }
 
   private unlock(piece: Piece): void {
-    piece.body.setBodyType(RAPIER.RigidBodyType.Dynamic, true);
+    // Back to snapped: still held in place, but can be pulled or knocked out again.
     piece.state = "snapped";
     piece.progress = 0;
     this.events.push({ type: "unlock", pieceId: piece.id, slotId: piece.slotId! });
   }
 
+  /**
+   * Snapped pieces are held in place (fixed bodies) so they stay put even without support. Something other
+   * than a player hitting one hard enough knocks it loose.
+   */
+  private updateKnocks(): void {
+    const knocked = new Set<Piece>();
+    this.eventQueue.drainContactForceEvents((event) => {
+      const a = event.collider1();
+      const b = event.collider2();
+      for (const [mine, other] of [
+        [a, b],
+        [b, a],
+      ]) {
+        const piece = this.pieceByCollider.get(mine);
+        if (piece?.state === "snapped" && !this.ownerByCollider.has(other)) knocked.add(piece);
+      }
+    });
+    for (const piece of knocked) this.unsnap(piece, false);
+  }
+
+  /** A player pulls a snapped piece out by hauling on it hard for a moment. */
+  private updatePulls(): void {
+    const pulled = new Set<Piece>();
+    for (const player of this.players.values()) {
+      for (const hand of Object.values(player.ragdoll.hands)) {
+        const piece = hand.hold && this.pieceByBody.get(hand.hold.body.handle);
+        if (piece?.state === "snapped" && hand.strain >= PULL_STRAIN) pulled.add(piece);
+      }
+    }
+    for (const piece of [...this.pulling.keys()]) if (!pulled.has(piece)) this.pulling.delete(piece);
+    for (const piece of pulled) {
+      const ticks = (this.pulling.get(piece) ?? 0) + 1;
+      this.pulling.set(piece, ticks);
+      if (ticks >= PULL_TICKS) this.unsnap(piece, true);
+    }
+  }
+
+  private unsnap(piece: Piece, pulled: boolean): void {
+    const slotId = piece.slotId!;
+    piece.body.setBodyType(RAPIER.RigidBodyType.Dynamic, true);
+    piece.state = "loose";
+    piece.slotId = null;
+    piece.progress = 0;
+    piece.unsnappedTick = this.tick;
+    piece.leaveSlotId = pulled ? slotId : null;
+    this.pulling.delete(piece);
+    this.events.push({ type: "unsnap", pieceId: piece.id, slotId });
+  }
+
   private updateSnapping(carriers: Map<Piece, number>): void {
     const isFilled = (slotId: string) => !!this.pieceInSlot(slotId);
     for (const piece of this.pieces.values()) {
-      const position = piece.position();
-      const rotation = piece.rotation();
-
-      if (piece.state === "snapped") {
-        const slot = this.slots.get(piece.slotId!)!;
-        if (knockedOut(position, rotation, slot)) {
-          piece.state = "loose";
-          piece.slotId = null;
-          piece.progress = 0;
-          piece.unsnappedTick = this.tick;
-          this.events.push({ type: "unsnap", pieceId: piece.id, slotId: slot.id });
-        }
-        continue;
-      }
-
       // Any loose piece snaps once it is in place: carried, dropped, pushed or slid there.
       if (piece.state !== "loose") continue;
+      const position = piece.position();
+      const rotation = piece.rotation();
+      const reach = snapDistance(piece.kind.size);
+
+      // A piece pulled out of a slot has to be moved clear of it before it will go back in.
+      if (piece.leaveSlotId) {
+        const left = this.slots.get(piece.leaveSlotId)!;
+        if (position.distanceTo(new THREE.Vector3(...left.position)) > reach) piece.leaveSlotId = null;
+      }
       if (this.tick - piece.unsnappedTick < RESNAP_DELAY_TICKS) continue;
       const v = piece.body.linvel();
       if (Math.hypot(v.x, v.y, v.z) > SNAP_MAX_SPEED) continue;
-      const slot = findSnapSlot(piece.def.kind, snapDistance(piece.kind.size), position, rotation, this.slots.values(), isFilled);
+      const candidates = [...this.slots.values()].filter((s) => s.id !== piece.leaveSlotId);
+      const slot = findSnapSlot(piece.def.kind, reach, position, rotation, candidates, isFilled);
       if (!slot) continue;
       // Hands holding it let go as it clicks in, or they'd drag it straight back out.
       if (carriers.has(piece)) this.releaseHandsOn(piece);
@@ -248,7 +301,7 @@ export class Sim {
   private releaseHandsOn(piece: Piece): void {
     for (const player of this.players.values()) {
       for (const hand of Object.values(player.ragdoll.hands)) {
-        if (hand.hold?.body.handle === piece.body.handle) player.ragdoll.release(hand.side);
+        if (hand.hold?.body.handle === piece.body.handle) player.ragdoll.release(hand.side, true);
       }
     }
   }
@@ -264,6 +317,8 @@ export class Sim {
 
   private snapInto(piece: Piece, slot: SlotDef): void {
     this.placeInSlot(piece, slot);
+    // Held in place until pulled or knocked out; see updatePulls and updateKnocks.
+    piece.body.setBodyType(RAPIER.RigidBodyType.Fixed, true);
     piece.state = "snapped";
     piece.slotId = slot.id;
     piece.progress = 0;

@@ -5,6 +5,8 @@ import { WEIGHT_MASS, type PieceDef, type PieceKind, type Vec3 } from "./level";
 export type PieceState = "loose" | "snapped" | "locked";
 
 export const LOOSE_ANGULAR_DAMPING = 0.3;
+/** Contact force (N) from something hitting a snapped piece that knocks it loose. */
+export const KNOCK_FORCE = 2500;
 
 export function eulerDegrees(rotation: Vec3 | undefined): THREE.Quaternion {
   const [x, y, z] = (rotation ?? [0, 0, 0]).map(THREE.MathUtils.degToRad);
@@ -18,8 +20,10 @@ export class Piece {
   state: PieceState = "loose";
   /** Slot this piece is snapped or locked into. */
   slotId: string | null = null;
-  /** Tick when this piece was last knocked out of a slot, so it doesn't snap straight back in. */
+  /** Tick when this piece last came out of a slot, so it doesn't snap straight back in. */
   unsnappedTick = -Infinity;
+  /** A slot this piece was pulled out of; it won't snap back into it until it has been moved clear. */
+  leaveSlotId: string | null = null;
   /** 0 to 1 towards locking (if snapped) or unlocking (if locked). Resets whenever the state changes. */
   progress = 0;
 
@@ -39,7 +43,10 @@ export class Piece {
     const [sx, sy, sz] = kind.size;
     const desc = RAPIER.ColliderDesc.cuboid(sx / 2, sy / 2, sz / 2)
       .setMass(WEIGHT_MASS[kind.weight])
-      .setFriction(0.8);
+      .setFriction(0.8)
+      // Report hard hits, so a snapped piece can be knocked out.
+      .setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS)
+      .setContactForceEventThreshold(KNOCK_FORCE);
     this.collider = world.createCollider(desc, this.body);
   }
 

@@ -83,7 +83,6 @@ describe("locking", () => {
     sim.setInput(players[0].id, { ...players[0].input, interact: true });
     run(sim, UNLOCK_SECONDS + 0.5);
     expect(floor.state).toBe("snapped");
-    expect(floor.body.isDynamic()).toBe(true);
   });
 
   it("scores locked pieces fully and snapped ones half", () => {
