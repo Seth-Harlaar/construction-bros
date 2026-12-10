@@ -19,8 +19,10 @@ const AIM_RAY_LENGTH = 15;
 export const LOCK_SECONDS = 5;
 /** Seconds of prying for one player to unlock a locked piece. */
 export const UNLOCK_SECONDS = 8;
-/** After the last hand lets go, a piece keeps checking for a slot while it settles. */
-const SNAP_WINDOW_TICKS = TICK_RATE;
+/** Loose pieces only snap while moving slower than this (m/s), so things flying past don't get caught. */
+const SNAP_MAX_SPEED = 2;
+/** A piece knocked out of a slot can't snap again for this long. */
+const RESNAP_DELAY_TICKS = TICK_RATE;
 
 /** Things that happened during a tick, for sounds and effects (and later, for sending to clients). */
 export interface SimEvent {
@@ -58,7 +60,6 @@ export class Sim {
   /** Which player each ragdoll collider belongs to, so a player's own parts don't collide. */
   private readonly ownerByCollider = new Map<number, string>();
   private readonly hooks: RAPIER.PhysicsHooks;
-  private carried = new Map<Piece, number>();
   private events: SimEvent[] = [];
   tick = 0;
 
@@ -150,12 +151,14 @@ export class Sim {
     this.world.step(undefined, this.hooks);
 
     for (const player of this.players.values()) player.ragdoll.updateGrips(() => true);
-    const carried = this.carriers();
-    for (const piece of this.carried.keys()) if (!carried.has(piece)) piece.releasedTick = this.tick;
-    this.carried = carried;
-
-    this.updateSnapping(carried);
+    this.updateSnapping(this.carriers());
     this.tick++;
+  }
+
+  /** Whether a slot can take a piece now: empty, and everything it rests on is placed. */
+  slotReady(slotId: string): boolean {
+    const slot = this.slots.get(slotId)!;
+    return !this.pieceInSlot(slotId) && (slot.restsOn ?? []).every((id) => !!this.pieceInSlot(id));
   }
 
   /** Slots filled, and the completion score: locked pieces count fully, snapped ones half. */
@@ -224,13 +227,17 @@ export class Sim {
           piece.state = "loose";
           piece.slotId = null;
           piece.progress = 0;
+          piece.unsnappedTick = this.tick;
           this.events.push({ type: "unsnap", pieceId: piece.id, slotId: slot.id });
         }
         continue;
       }
 
-      const settling = piece.releasedTick !== null && this.tick - piece.releasedTick <= SNAP_WINDOW_TICKS;
-      if (piece.state !== "loose" || carriers.has(piece) || !settling) continue;
+      // Any loose piece nobody is holding snaps once it is in place: dropped, pushed or slid there.
+      if (piece.state !== "loose" || carriers.has(piece)) continue;
+      if (this.tick - piece.unsnappedTick < RESNAP_DELAY_TICKS) continue;
+      const v = piece.body.linvel();
+      if (Math.hypot(v.x, v.y, v.z) > SNAP_MAX_SPEED) continue;
       const slot = findSnapSlot(piece.def.kind, position, rotation, this.slots.values(), isFilled);
       if (slot) this.snapInto(piece, slot);
     }
@@ -250,7 +257,6 @@ export class Sim {
     piece.state = "snapped";
     piece.slotId = slot.id;
     piece.progress = 0;
-    piece.releasedTick = null;
     this.events.push({ type: "snap", pieceId: piece.id, slotId: slot.id });
   }
 

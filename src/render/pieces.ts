@@ -50,6 +50,20 @@ export function createPieceMesh(piece: Piece): THREE.Mesh {
   return mesh;
 }
 
+export const GHOST_READY = new THREE.Color(0x3aa0ff);
+/** Slot is waiting on something it rests on. */
+export const GHOST_BLOCKED = new THREE.Color(0xe08a3a);
+
+export function setGhostReady(ghost: THREE.Mesh, ready: boolean): void {
+  const color = ready ? GHOST_READY : GHOST_BLOCKED;
+  const fill = ghost.material as THREE.MeshBasicMaterial;
+  const edges = (ghost.children[0] as THREE.LineSegments).material as THREE.LineBasicMaterial;
+  fill.color.copy(color);
+  fill.opacity = ready ? 0.18 : 0.08;
+  edges.color.copy(color);
+  edges.opacity = ready ? 0.7 : 0.35;
+}
+
 export function createGhostMesh(slot: SlotDef, kind: PieceKind): THREE.Mesh {
   const [sx, sy, sz] = kind.size;
   const mesh = new THREE.Mesh(

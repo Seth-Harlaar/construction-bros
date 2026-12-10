@@ -18,7 +18,6 @@ function floorPlaced(playerCount: number): { sim: Sim; players: SimPlayer[] } {
   const sim = new Sim(sandbox);
   const floor = sim.pieces.get("F1")!;
   floor.body.setTranslation({ x: 0, y: 0.25, z: 0 }, true);
-  floor.releasedTick = sim.tick;
   const players = Array.from({ length: playerCount }, (_, i) =>
     sim.addPlayer(`p${i}`, new THREE.Vector3(-1.2 + i * 1.4, 0, 2.6)),
   );

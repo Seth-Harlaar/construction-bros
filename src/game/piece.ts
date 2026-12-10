@@ -18,8 +18,8 @@ export class Piece {
   state: PieceState = "loose";
   /** Slot this piece is snapped or locked into. */
   slotId: string | null = null;
-  /** Tick when the last carrier let go, while the piece may still snap. */
-  releasedTick: number | null = null;
+  /** Tick when this piece was last knocked out of a slot, so it doesn't snap straight back in. */
+  unsnappedTick = -Infinity;
   /** 0 to 1 towards locking (if snapped) or unlocking (if locked). Resets whenever the state changes. */
   progress = 0;
 

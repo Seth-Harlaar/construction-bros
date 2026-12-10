@@ -2,12 +2,12 @@ import * as THREE from "three";
 import type { SlotDef } from "./level";
 import { eulerDegrees } from "./piece";
 
-/** A released piece snaps if it is this close to an open slot of its kind... */
-export const SNAP_DISTANCE = 0.5;
-export const SNAP_ANGLE = THREE.MathUtils.degToRad(25);
+/** A loose piece snaps if it is this close to an open slot of its kind... */
+export const SNAP_DISTANCE = 0.6;
+export const SNAP_ANGLE = THREE.MathUtils.degToRad(30);
 /** ...and a snapped piece comes loose if it gets knocked this far out. */
-export const UNSNAP_DISTANCE = 0.3;
-export const UNSNAP_ANGLE = THREE.MathUtils.degToRad(30);
+export const UNSNAP_DISTANCE = 0.35;
+export const UNSNAP_ANGLE = THREE.MathUtils.degToRad(35);
 
 /** A box looks the same after a half turn about any of its axes, so all four of these count as aligned. */
 const BOX_SYMMETRIES = [

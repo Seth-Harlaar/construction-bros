@@ -12,7 +12,7 @@ function run(sim: Sim, seconds: number): void {
   for (let i = 0; i < seconds * TICK_RATE; i++) sim.step();
 }
 
-/** Teleport a piece to just above a slot, slightly off, and let go of it there. */
+/** Teleport a piece to just above a slot, slightly off, and let it settle there. */
 function dropNear(sim: Sim, piece: Piece, slotId: string): void {
   const slot = sim.slots.get(slotId)!;
   const [x, y, z] = slot.position;
@@ -21,8 +21,33 @@ function dropNear(sim: Sim, piece: Piece, slotId: string): void {
   piece.body.setRotation(q, true);
   piece.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
   piece.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
-  piece.releasedTick = sim.tick;
 }
+
+describe("snapping loose pieces", () => {
+  it("snaps a piece that is pushed into place without being carried", () => {
+    const sim = new Sim(sandbox);
+    const floor = sim.pieces.get("F1")!;
+    // Lying flat 1.5 m from its slot, then shoved towards it.
+    floor.body.setTranslation({ x: -1.5, y: 0.1, z: 0 }, true);
+    floor.body.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
+    run(sim, 0.5);
+    expect(floor.state).toBe("loose");
+    floor.body.setLinvel({ x: 4.5, y: 0, z: 0 }, true);
+    run(sim, 2);
+    expect(floor.slotId).toBe("floor");
+  });
+
+  it("doesn't snap a knocked-out piece straight back in", () => {
+    const sim = new Sim(sandbox);
+    const floor = sim.pieces.get("F1")!;
+    dropNear(sim, floor, "floor");
+    run(sim, 0.5);
+    expect(floor.state).toBe("snapped");
+    floor.body.setLinvel({ x: 3.5, y: 0, z: 0 }, true);
+    run(sim, 0.4);
+    expect(floor.state).toBe("loose");
+  });
+});
 
 describe("building the sandbox shed", () => {
   it("won't snap a wall before the floor is down", () => {

@@ -3,7 +3,7 @@ import { cameraPose } from "../game/camera";
 import type { Sim, SimEvent } from "../game/sim";
 import type { PartName } from "../physics/ragdoll";
 import { createPersonMeshes, shirtColor } from "./people";
-import { createGhostMesh, createPieceMesh } from "./pieces";
+import { createGhostMesh, createPieceMesh, setGhostReady } from "./pieces";
 
 const FLASH_MS = 400;
 const WHITE = new THREE.Color(0xffffff);
@@ -99,7 +99,10 @@ export class GameView {
       const tint = piece.state === "locked" ? LOCKED_TINT : WHITE;
       for (const m of mesh.material as THREE.MeshStandardMaterial[]) m.color.copy(tint);
     }
-    for (const [slotId, ghost] of this.ghostMeshes) ghost.visible = !this.sim.pieceInSlot(slotId);
+    for (const [slotId, ghost] of this.ghostMeshes) {
+      ghost.visible = !this.sim.pieceInSlot(slotId);
+      if (ghost.visible) setGhostReady(ghost, this.sim.slotReady(slotId));
+    }
 
     for (const player of this.sim.players.values()) {
       let meshes = this.people.get(player.id);
