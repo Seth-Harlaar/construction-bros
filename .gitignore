@@ -1,0 +1,7 @@
+node_modules/
+dist/
+*.local
+.DS_Store
+
+# Raw asset pack downloads; models we use get copied into public/models/
+docs/downloads/
