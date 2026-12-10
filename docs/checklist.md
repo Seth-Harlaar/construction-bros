@@ -47,6 +47,7 @@ Progress tracker, grouped by area. Checked items are done and committed. Design 
 - [x] Interchangeable pieces of the same kind
 - [x] Snapping works for pieces carried, dropped, pushed or slid into place; held pieces snap and the hands let go
 - [x] Snap distance scales with piece size (half its longest side, minimum 0.6 m)
+- [x] Pieces snap any way round that fills the same space: flipped, back to front, square panels turned, cubes on any face (35° tolerance)
 - [x] Snapped pieces stay put (even without support) until a player pulls them out or another piece knocks them out
 - [x] Hands released by a snap don't re-grab until the button is let go; a pulled-out piece won't re-snap until moved clear
 - [x] Ghosts show whether a slot is ready (blue) or waiting on what it rests on (orange)

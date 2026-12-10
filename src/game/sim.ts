@@ -208,9 +208,8 @@ export class Sim {
   }
 
   private lock(piece: Piece): void {
+    // Already held exactly in its slot since it snapped.
     const slot = this.slots.get(piece.slotId!)!;
-    this.placeInSlot(piece, slot);
-    piece.body.setBodyType(RAPIER.RigidBodyType.Fixed, true);
     piece.state = "locked";
     piece.progress = 0;
     this.events.push({ type: "lock", pieceId: piece.id, slotId: slot.id });
@@ -290,11 +289,11 @@ export class Sim {
       const v = piece.body.linvel();
       if (Math.hypot(v.x, v.y, v.z) > SNAP_MAX_SPEED) continue;
       const candidates = [...this.slots.values()].filter((s) => s.id !== piece.leaveSlotId);
-      const slot = findSnapSlot(piece.def.kind, reach, position, rotation, candidates, isFilled);
-      if (!slot) continue;
+      const target = findSnapSlot(piece.def.kind, piece.kind.size, position, rotation, candidates, isFilled);
+      if (!target) continue;
       // Hands holding it let go as it clicks in, or they'd drag it straight back out.
       if (carriers.has(piece)) this.releaseHandsOn(piece);
-      this.snapInto(piece, slot);
+      this.snapInto(piece, target.slot, target.rotation);
     }
   }
 
@@ -306,17 +305,17 @@ export class Sim {
     }
   }
 
-  private placeInSlot(piece: Piece, slot: SlotDef): void {
-    const { position, quaternion } = slotTransform(slot);
+  private placeInSlot(piece: Piece, slot: SlotDef, rotation: THREE.Quaternion): void {
+    const { position } = slotTransform(slot);
     const body = piece.body;
     body.setTranslation(position, true);
-    body.setRotation(quaternion, true);
+    body.setRotation(rotation, true);
     body.setLinvel({ x: 0, y: 0, z: 0 }, true);
     body.setAngvel({ x: 0, y: 0, z: 0 }, true);
   }
 
-  private snapInto(piece: Piece, slot: SlotDef): void {
-    this.placeInSlot(piece, slot);
+  private snapInto(piece: Piece, slot: SlotDef, rotation: THREE.Quaternion): void {
+    this.placeInSlot(piece, slot, rotation);
     // Held in place until pulled or knocked out; see updatePulls and updateKnocks.
     piece.body.setBodyType(RAPIER.RigidBodyType.Fixed, true);
     piece.state = "snapped";

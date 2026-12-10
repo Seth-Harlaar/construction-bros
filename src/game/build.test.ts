@@ -97,6 +97,36 @@ describe("snapping loose pieces", () => {
   });
 });
 
+describe("any way round", () => {
+  it("snaps the square floor turned a quarter and upside down, and a wall back to front and upside down", () => {
+    const sim = new Sim(sandbox);
+    const floor = sim.pieces.get("F1")!;
+    floor.body.setTranslation({ x: 0.3, y: 0.3, z: -0.2 }, true);
+    floor.body.setRotation(eulerDegrees([180, 90, 0]), true);
+    run(sim, 1);
+    expect(floor.slotId).toBe("floor");
+
+    const wall = sim.pieces.get("W1")!;
+    wall.body.setTranslation({ x: 0.2, y: 1.35, z: 1.3 }, true);
+    wall.body.setRotation(eulerDegrees([0, 180, 180]), true);
+    wall.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    run(sim, 1);
+    expect(wall.slotId).toBe("wall-front");
+    expect(sim.progressSummary().snapped).toBe(2);
+  });
+
+  it("won't snap a wall turned sideways across its slot", () => {
+    const sim = new Sim(sandbox);
+    dropNear(sim, sim.pieces.get("F1")!, "floor");
+    run(sim, 0.5);
+    const wall = sim.pieces.get("W1")!;
+    wall.body.setTranslation({ x: 0, y: 1.3, z: 1.4 }, true);
+    wall.body.setRotation(eulerDegrees([0, 90, 0]), true);
+    run(sim, 0.5);
+    expect(wall.state).toBe("loose");
+  });
+});
+
 describe("snapped pieces stay put", () => {
   /** The shed floor and front wall, snapped in. */
   function floorAndWall(): Sim {
