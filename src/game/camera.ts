@@ -3,6 +3,8 @@ import * as THREE from "three";
 /** Over-the-shoulder offset from the player's head, before rotating by yaw/pitch. */
 const SHOULDER_OFFSET = new THREE.Vector3(0.9, 0.45, 4.2);
 export const HEAD_HEIGHT = 1.15;
+/** The camera never goes lower than this above the player's feet, so looking up can't put it underground. */
+const MIN_CAMERA_HEIGHT = 0.3;
 
 export interface CameraPose {
   position: THREE.Vector3;
@@ -19,7 +21,10 @@ export function lookDirection(yaw: number, pitch: number, out = new THREE.Vector
  */
 export function cameraPose(feet: THREE.Vector3, yaw: number, pitch: number): CameraPose {
   const rotation = new THREE.Euler(pitch, yaw, 0, "YXZ");
-  const position = SHOULDER_OFFSET.clone().applyEuler(rotation);
-  position.add(feet).setY(position.y + HEAD_HEIGHT);
+  const boom = SHOULDER_OFFSET.clone().applyEuler(rotation);
+  // Looking up swings the camera down; pull it in along the boom rather than letting it go below the feet.
+  const lowest = MIN_CAMERA_HEIGHT - HEAD_HEIGHT;
+  if (boom.y < lowest) boom.multiplyScalar(lowest / boom.y);
+  const position = boom.add(feet).setY(boom.y + HEAD_HEIGHT);
   return { position, direction: lookDirection(yaw, pitch) };
 }

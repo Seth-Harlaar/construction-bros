@@ -85,7 +85,7 @@ const HAND_LOCAL = new THREE.Vector3(0, -0.16, 0);
 const HAND_GRAB_RADIUS = 0.12;
 
 /** Most force one arm can pull with (N). Sets how many carriers each weight class needs. */
-export const HAND_STRENGTH = 360;
+export const HAND_STRENGTH = 400;
 /**
  * Arms pull harder on things that don't move (terrain, snapped and locked pieces), so players can haul
  * themselves up. Two hands comfortably beat body weight (~660 N); one hand just about holds it.
@@ -94,12 +94,24 @@ export const CLIMB_STRENGTH = 900;
 /** Movement push while hanging off something, so players can get over the top. */
 const CLIMB_ACCEL = 8;
 /**
- * A climbing arm aims this far below the shoulder (past arm's length), so it keeps hauling the body up
- * until the hips come over the edge, like mantling onto a ledge.
+ * A climbing arm is a stiff lever pointing where the player looks: look up to hang, look down to lever the
+ * body up over the hand. Looking down it pushes past arm's length (up to this far), so the hips come up
+ * over the edge, like mantling onto a ledge.
  */
 const MANTLE_REACH = 1.1;
-/** ...and slightly towards where the player is looking, to lean in over the top. */
+/** Looking straight down, the lever keeps this much of the look direction's forward lean. */
 const MANTLE_LEAN = 0.35;
+/**
+ * Arms alone can only lift the hips level with the hands, which leaves them caught on the lip. So while
+ * climbing and moving, the body also looks for a surface this far ahead of the hips, up to this high
+ * above them, and stands up onto it.
+ */
+const MANTLE_PROBE_AHEAD = 0.45;
+const MANTLE_PROBE_ABOVE = 0.35;
+/** A reaching hand grabs what it touches only once it's this close to where it's reaching for... */
+const GRAB_ARRIVED = 0.25;
+/** ...or once it has come to rest against something (m/s relative to the chest). */
+const GRAB_SETTLED_SPEED = 0.8;
 const ARM_STIFFNESS = 2500;
 const ARM_DAMPING = 150;
 
@@ -109,6 +121,8 @@ const GROUND_ACCEL = 12;
 const AIR_ACCEL = 2;
 const JUMP_SPEED = 5;
 const JUMP_COOLDOWN = 0.4;
+/** Must be back on the ground this long before jumping again, so holding jump doesn't bunny hop. */
+const JUMP_LAND_DELAY = 0.2;
 /** The pelvis spring only works if ground is within this distance below it. */
 const GROUND_REACH = STAND_HEIGHT + 0.25;
 const HOVER_STIFFNESS = 120;
@@ -148,6 +162,8 @@ export interface Hand {
   strain: number;
   /** The force the arm pulled the hand with last tick (N). */
   force: THREE.Vector3;
+  /** Where the arm is reaching for this tick, while its button is held. */
+  target: THREE.Vector3 | null;
   /** Button held this tick. */
   reaching: boolean;
 }
@@ -221,6 +237,8 @@ export class Ragdoll {
   speed = 0;
   private stride = 0;
   private jumpCooldown = 0;
+  /** Seconds on the ground since last landing. */
+  private groundedFor = 0;
   /** Whether an arm was climbing last tick (see control); stops crouching and allows climbing moves. */
   private climbingNow = false;
 
@@ -272,8 +290,8 @@ export class Ragdoll {
     }
 
     this.hands = {
-      left: { side: "left", forearm: this.part("forearmL").body, hold: null, reaching: false, blocked: false, strain: 0, force: new THREE.Vector3() },
-      right: { side: "right", forearm: this.part("forearmR").body, hold: null, reaching: false, blocked: false, strain: 0, force: new THREE.Vector3() },
+      left: { side: "left", forearm: this.part("forearmL").body, hold: null, reaching: false, blocked: false, strain: 0, force: new THREE.Vector3(), target: null },
+      right: { side: "right", forearm: this.part("forearmR").body, hold: null, reaching: false, blocked: false, strain: 0, force: new THREE.Vector3(), target: null },
     };
   }
 
@@ -297,8 +315,11 @@ export class Ragdoll {
     return HAND_LOCAL.clone().applyQuaternion(bodyQuat(forearm)).add(bodyPos(forearm));
   }
 
-  /** Apply this tick's balance, movement and arm forces. Call before world.step(). */
-  control(input: PlayerInput, dt: number): void {
+  /**
+   * Apply this tick's balance, movement and arm forces. Call before world.step().
+   * @param aimPoint what's under the crosshair (or a point far along the camera ray): reaching hands go there.
+   */
+  control(input: PlayerInput, dt: number, aimPoint?: THREE.Vector3): void {
     const own = (c: RAPIER.Collider) => !this.owns(c);
     const pelvis = this.part("pelvis").body;
     const chest = this.part("chest").body;
@@ -312,9 +333,26 @@ export class Ragdoll {
     const bend = lookDown * MAX_BEND;
     const facing = quatFromAxisAngle(UP, input.yaw);
 
+    // Where the player wants to move.
+    const forward = new THREE.Vector3(-Math.sin(input.yaw), 0, -Math.cos(input.yaw));
+    const right = new THREE.Vector3(-forward.z, 0, forward.x);
+    const wish = forward.multiplyScalar(input.moveZ).addScaledVector(right, input.moveX);
+    if (wish.lengthSq() > 1) wish.normalize();
+
     // Ground spring under the pelvis.
-    const hit = this.world.castRay(new RAPIER.Ray(pelvisPos, DOWN), GROUND_REACH + 0.3, true, undefined, undefined, undefined, undefined, own);
-    const groundDistance = hit ? hit.timeOfImpact : Infinity;
+    let hit = this.world.castRay(new RAPIER.Ray(pelvisPos, DOWN), GROUND_REACH + 0.3, true, undefined, undefined, undefined, undefined, own);
+    let groundDistance = hit ? hit.timeOfImpact : Infinity;
+    if (climbing && wish.lengthSq() > 0) {
+      // Mantling: a ledge top just ahead and not far above the hips counts as ground to stand up onto.
+      const origin = pelvisPos.clone().addScaledVector(wish.clone().normalize(), MANTLE_PROBE_AHEAD);
+      origin.y += MANTLE_PROBE_ABOVE;
+      const probe = this.world.castRay(new RAPIER.Ray(origin, DOWN), MANTLE_PROBE_ABOVE + GROUND_REACH, true, undefined, undefined, undefined, undefined, own);
+      // Starting inside something (a wall face) finds nothing to stand on.
+      if (probe && probe.timeOfImpact > 0 && probe.timeOfImpact - MANTLE_PROBE_ABOVE < groundDistance) {
+        hit = probe;
+        groundDistance = probe.timeOfImpact - MANTLE_PROBE_ABOVE;
+      }
+    }
     this.grounded = groundDistance <= GROUND_REACH;
     const v = pelvis.linvel();
     if (this.grounded) {
@@ -327,10 +365,6 @@ export class Ragdoll {
     }
 
     // Walking: accelerate the pelvis towards the wished velocity.
-    const forward = new THREE.Vector3(-Math.sin(input.yaw), 0, -Math.cos(input.yaw));
-    const right = new THREE.Vector3(-forward.z, 0, forward.x);
-    const wish = forward.multiplyScalar(input.moveZ).addScaledVector(right, input.moveX);
-    if (wish.lengthSq() > 1) wish.normalize();
     wish.multiplyScalar(input.run ? RUN_SPEED : WALK_SPEED);
     const accel = this.grounded ? GROUND_ACCEL : climbing ? CLIMB_ACCEL : AIR_ACCEL;
     pelvis.applyImpulse(
@@ -340,7 +374,8 @@ export class Ragdoll {
     this.speed = Math.hypot(v.x, v.z);
 
     this.jumpCooldown = Math.max(0, this.jumpCooldown - dt);
-    if (input.jump && this.grounded && this.jumpCooldown === 0) {
+    this.groundedFor = this.grounded ? this.groundedFor + dt : 0;
+    if (input.jump && this.grounded && this.jumpCooldown === 0 && this.groundedFor >= JUMP_LAND_DELAY) {
       for (const part of this.parts.values()) {
         const lv = part.body.linvel();
         part.body.setLinvel({ x: lv.x, y: Math.max(lv.y, 0) + JUMP_SPEED, z: lv.z }, true);
@@ -382,6 +417,7 @@ export class Ragdoll {
 
       hand.strain = 0;
       hand.force.set(0, 0, 0);
+      hand.target = null;
       if (!hand.reaching) {
         // Hang loose.
         flex(upper, chest, facing, 3, 0.05);
@@ -391,17 +427,34 @@ export class Ragdoll {
 
       const shoulder = new THREE.Vector3(sign * SHOULDER_X, SHOULDER_Y - CHEST_Y, 0).applyQuaternion(chestQuat).add(bodyPos(chest));
       const tip = this.handPosition(hand.side);
-      // A climbing hold hauls the body up towards it whichever way the player looks, so the other hand is
-      // free to reach higher.
       const climbingHand = !!hand.hold?.climbing;
       if (climbingHand) this.climbingNow = true;
-      const toward = climbingHand
-        ? new THREE.Vector3(aim.x * MANTLE_LEAN, -1, aim.z * MANTLE_LEAN).normalize()
-        : aim;
-      const target = shoulder.clone().addScaledVector(toward, climbingHand ? MANTLE_REACH : ARM_LENGTH);
-      const pointing = new THREE.Quaternion().setFromUnitVectors(DOWN, aim);
-      flex(upper, chest, pointing, 14, 0.3);
-      flex(hand.forearm, upper, pointing, 14, 0.3);
+      let toward: THREE.Vector3;
+      let reach: number;
+      if (climbingHand) {
+        // A stiff lever from the stuck hand, pointing where the player looks. The further down they look,
+        // the more it straightens to point down, so the body comes up over the hands rather than behind them.
+        const lean = 1 - (1 - MANTLE_LEAN) * lookDown;
+        toward = new THREE.Vector3(aim.x * lean, aim.y, aim.z * lean).normalize();
+        reach = ARM_LENGTH + (MANTLE_REACH - ARM_LENGTH) * lookDown;
+      } else if (hand.hold?.body.isDynamic()) {
+        // Carrying: the arm follows where the player looks (a teammate in the crosshair shouldn't drag it).
+        toward = aim;
+        reach = ARM_LENGTH;
+      } else {
+        // Reaching, or gripping something solid without climbing it: go for what's under the crosshair, as
+        // far as the arm goes. A grip on a snapped piece only strains once the player looks or moves away.
+        const point = aimPoint ?? shoulder.clone().addScaledVector(aim, 10);
+        toward = point.clone().sub(shoulder);
+        reach = Math.min(toward.length(), ARM_LENGTH);
+        toward.normalize();
+      }
+      const target = shoulder.clone().addScaledVector(toward, reach);
+      hand.target = target.clone();
+      const pointing = new THREE.Quaternion().setFromUnitVectors(DOWN, toward);
+      const stiffness = climbingHand ? 0.5 : 0.3;
+      flex(upper, chest, pointing, 14, stiffness);
+      flex(hand.forearm, upper, pointing, 14, stiffness);
 
       // Pull the hand towards the target, and the chest the opposite way.
       const fv = hand.forearm.linvel();
@@ -434,6 +487,12 @@ export class Ragdoll {
       }
       if (hand.hold || hand.blocked) continue;
       const tip = this.handPosition(hand.side);
+      // Don't grab things the hand only brushes past on the way to where it's reaching.
+      const arrived = !!hand.target && tip.distanceTo(hand.target) <= GRAB_ARRIVED;
+      const hv = hand.forearm.linvel();
+      const cv = this.part("chest").body.linvel();
+      const settled = Math.hypot(hv.x - cv.x, hv.y - cv.y, hv.z - cv.z) <= GRAB_SETTLED_SPEED;
+      if (!arrived && !settled) continue;
       const touched = this.world.intersectionWithShape(
         tip,
         { x: 0, y: 0, z: 0, w: 1 },
@@ -449,15 +508,18 @@ export class Ragdoll {
     }
   }
 
-  /** Stick a hand to a body at a world point. */
+  /**
+   * Stick a hand to a body at a world point with a ball joint: the hand stays pinned to that exact spot
+   * (carried things swing from it; on a climbing hold the arm levers the body around it).
+   */
   attach(hand: Hand, collider: RAPIER.Collider, body: RAPIER.RigidBody, point: THREE.Vector3): void {
     this.release(hand.side);
     const local = point.clone().sub(bodyPos(body)).applyQuaternion(bodyQuat(body).invert());
     const joint = this.world.createImpulseJoint(RAPIER.JointData.spherical(HAND_LOCAL, local), hand.forearm, body, true);
-    hand.hold = { joint, body, collider, climbing: !body.isDynamic() && this.isClimbable(body) && this.climbingGrab(point) };
+    const climbing = !body.isDynamic() && this.isClimbable(body) && this.climbingGrab(point);
+    hand.hold = { joint, body, collider, climbing };
   }
 
-  /** @param block keep the hand from grabbing again until its button is released. */
   /** Whether a grab at this point would be a climb: reaching up above the shoulders, or off the ground. */
   private climbingGrab(point: THREE.Vector3): boolean {
     const chest = this.part("chest").body;
@@ -465,6 +527,7 @@ export class Ragdoll {
     return !this.grounded || point.y > shoulderY - 0.1;
   }
 
+  /** @param block keep the hand from grabbing again until its button is released. */
   release(side: HandSide, block = false): void {
     const hand = this.hands[side];
     if (block) hand.blocked = true;

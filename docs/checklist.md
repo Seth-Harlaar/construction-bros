@@ -16,23 +16,23 @@ Progress tracker, grouped by area. Checked items are done and committed. Design 
 - [x] Ragdoll body: pelvis, chest, head, upper/lower arms, upper/lower legs, jointed
 - [x] Balance: stays upright, faces where the camera looks, wobbles when pushed
 - [x] Walking and running driven by forces, with procedural leg swing
-- [x] Jumping
+- [x] Jumping, with a short wait on the ground before the next jump
 - [x] Bending over when looking down, standing back up when looking up
 - [x] Simple shape-people visuals with a colour per player
 - [x] Short, round body with long arms; rendered as one smooth blob (marching cubes)
-- [x] Camera follows the ragdoll smoothly
+- [x] Camera follows the ragdoll smoothly, and never goes underground when looking up
 - [ ] Knocked down when hit hard, then gets back up
 - [ ] Players can bump and shove each other
 
 ## Arms & Grabbing
-- [x] Left/right mouse raise the left/right arm towards where you aim
+- [x] Left/right mouse raise the left/right arm towards what's under the crosshair
+- [x] Hands grab once they arrive or come to rest, not things they brush past on the way
 - [x] A raised hand sticks to whatever it touches (pieces, ground, walls, other players)
 - [x] Hands stay stuck until that button is released
 - [x] Carrying: pieces hang from the hands holding them
-- [x] Weight comes from limited arm strength: light = 1 player, medium = 2, heavy = 3
+- [x] Weight comes from limited arm strength: light = 1 player, medium = 2, heavy = 3 (with clear margins)
 - [ ] Heavy loads pull the carrier down and slow them
-- [x] Climbing: grab something solid above your shoulders and get hauled up; walk forward over the top (1–1.5 m by pulling, 2 m with a jump)
-- [x] Hand over hand: a climbing arm keeps holding you up while the other reaches
+- [x] Climbing: climbing holds pin the hand and make the arm a lever driven by where you look; walk forward to stand up onto the ledge (1–1.5 m straight away, 2 m with a jump)
 - [x] Hanging from one or two hands
 - [ ] Grabbing and dragging other players
 

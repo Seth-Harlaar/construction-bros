@@ -18,7 +18,10 @@ const AIM_RAY_LENGTH = 15;
 export const LOCK_SECONDS = 5;
 /** Seconds of prying for one player to unlock a locked piece. */
 export const UNLOCK_SECONDS = 8;
-/** Loose pieces only snap while moving slower than this (m/s), so things flying past don't get caught. */
+/**
+ * Pieces nobody is holding only snap while moving slower than this (m/s), so things flying past don't get
+ * caught. Held pieces snap at any speed: walking a piece into place is the point.
+ */
 const SNAP_MAX_SPEED = 2;
 /**
  * A hand hauling a snapped piece towards the player (more sideways than down, so climbing on it doesn't
@@ -53,6 +56,8 @@ export interface SimPlayer {
   input: PlayerInput;
   /** The piece under the crosshair, if it is within reach. */
   aim: Aim | null;
+  /** Whatever is under the crosshair (or a point far along the camera ray); reaching hands go there. */
+  aimPoint: THREE.Vector3;
   /** Set when this player finishes locking or unlocking, so holding E doesn't immediately undo it. */
   interactSpent: boolean;
 }
@@ -119,7 +124,14 @@ export class Sim {
   addPlayer(id: string, spawn: THREE.Vector3, yaw = 0): SimPlayer {
     const ragdoll = new Ragdoll(this.world, spawn, yaw, (body) => body.handle !== this.ground.handle);
     for (const part of ragdoll.parts.values()) this.ownerByCollider.set(part.collider.handle, id);
-    const player: SimPlayer = { id, ragdoll, input: { ...emptyInput(), yaw }, aim: null, interactSpent: false };
+    const player: SimPlayer = {
+      id,
+      ragdoll,
+      input: { ...emptyInput(), yaw },
+      aim: null,
+      aimPoint: new THREE.Vector3(),
+      interactSpent: false,
+    };
     this.players.set(id, player);
     return player;
   }
@@ -168,8 +180,8 @@ export class Sim {
 
   step(): void {
     for (const player of this.players.values()) {
-      player.aim = this.aimFor(player);
-      player.ragdoll.control(player.input, DT);
+      this.updateAim(player);
+      player.ragdoll.control(player.input, DT, player.aimPoint);
     }
     this.updateLocking();
     this.updateSlides();
@@ -304,7 +316,7 @@ export class Sim {
       }
       if (this.tick - piece.unsnappedTick < RESNAP_DELAY_TICKS) continue;
       const v = piece.body.linvel();
-      if (Math.hypot(v.x, v.y, v.z) > SNAP_MAX_SPEED) continue;
+      if (!carriers.has(piece) && Math.hypot(v.x, v.y, v.z) > SNAP_MAX_SPEED) continue;
       const candidates = [...this.slots.values()].filter((s) => s.id !== piece.leaveSlotId);
       const target = findSnapSlot(piece.def.kind, piece.kind.size, position, rotation, candidates, isFilled);
       if (!target) continue;
@@ -370,18 +382,18 @@ export class Sim {
     }
   }
 
-  private aimFor(player: SimPlayer): Aim | null {
+  /** Cast the player's camera ray: what's under the crosshair, and the piece there if it's within reach. */
+  private updateAim(player: SimPlayer): void {
     const { input, ragdoll } = player;
     const pose = cameraPose(ragdoll.feet(), input.yaw, input.pitch);
     const ray = new RAPIER.Ray(pose.position, pose.direction);
     const hit = this.world.castRay(ray, AIM_RAY_LENGTH, true, undefined, undefined, undefined, undefined, (c) => !ragdoll.owns(c));
-    if (!hit) return null;
-    const piece = this.pieceForCollider(hit.collider);
-    if (!piece) return null;
-    const point = pose.position.addScaledVector(pose.direction, hit.timeOfImpact);
+    player.aimPoint = pose.position.clone().addScaledVector(pose.direction, hit ? hit.timeOfImpact : AIM_RAY_LENGTH);
+    player.aim = null;
+    const piece = hit && this.pieceForCollider(hit.collider);
+    if (!piece) return;
     const chest = ragdoll.feet();
     chest.y += CHEST_Y;
-    if (point.distanceTo(chest) > INTERACT_REACH) return null;
-    return { piece, point };
+    if (player.aimPoint.distanceTo(chest) <= INTERACT_REACH) player.aim = { piece, point: player.aimPoint.clone() };
   }
 }

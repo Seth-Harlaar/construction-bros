@@ -72,6 +72,25 @@ describe("ragdoll player", () => {
     expect(player.ragdoll.feet().y).toBeCloseTo(0, 1);
   });
 
+  it("waits a moment on the ground before jumping again when jump is held", () => {
+    const sim = new Sim(EMPTY_LEVEL);
+    const player = sim.addPlayer("p", new THREE.Vector3(0, 0, 0));
+    run(sim, 1);
+    sim.setInput("p", { ...emptyInput(), jump: true });
+    // Ticks spent on the ground between the first landing and the second take-off.
+    let wasAirborne = false;
+    let landedAt = -1;
+    let groundTicks = -1;
+    for (let i = 0; i < TICK_RATE * 4 && groundTicks < 0; i++) {
+      sim.step();
+      const airborne = player.ragdoll.feet().y > 0.15;
+      if (airborne) wasAirborne = true;
+      if (wasAirborne && !airborne && landedAt < 0) landedAt = i;
+      if (landedAt >= 0 && airborne && i > landedAt) groundTicks = i - landedAt;
+    }
+    expect(groundTicks).toBeGreaterThanOrEqual(Math.round(0.15 * TICK_RATE));
+  });
+
   it("bends over and reaches near the ground when looking down", () => {
     const sim = new Sim(EMPTY_LEVEL);
     const player = sim.addPlayer("p", new THREE.Vector3(0, 0, 0));

@@ -106,6 +106,22 @@ describe("climbing", () => {
   });
 });
 
+describe("reaching", () => {
+  it("grabs a wall where the crosshair points, even standing right up against it", () => {
+    const { sim, player } = ledge(2.5, -0.1);
+    // Look a little up the wall in front and reach with the right hand.
+    sim.setInput("p", reach({ pitch: 0.25, grabLeft: false }));
+    run(sim, 1);
+    const hand = player.ragdoll.hands.right;
+    expect(hand.hold).not.toBeNull();
+    // The crosshair is further up than an arm reaches, so the hand goes as high as it can towards it,
+    // instead of catching the wall on the way up from hanging by the side.
+    const tip = player.ragdoll.handPosition("right");
+    expect(tip.y).toBeGreaterThan(1.25);
+    expect(player.aimPoint.y).toBeGreaterThan(tip.y);
+  });
+});
+
 describe("sandbox terrain", () => {
   /** Walk straight towards -z from a start point for a while; returns the feet position. */
   function walk(start: THREE.Vector3, seconds: number): THREE.Vector3 {

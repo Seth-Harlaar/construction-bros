@@ -73,9 +73,9 @@ Desktop only (keyboard and mouse).
 
 - **Camera**: Third person, so players can see what they're carrying and watch each other fail.
 - **Body**: Players are active ragdolls: physics bodies that hold themselves upright, wobble when knocked, and bend over when looking down. They are short and round with long arms, drawn as one smooth blob, in hard hats.
-- **Hands**: Each mouse button raises one arm towards where the player aims. A raised hand sticks to whatever it touches (pieces, the ground, walls, other players) and stays stuck until that button is released.
+- **Hands**: Each mouse button raises one arm towards whatever is under the crosshair, as far as the arm reaches. The hand grabs what it touches once it gets there (or comes to rest against something), not things it brushes past on the way, and stays stuck to that exact spot until that button is released.
 - **Carrying**: Pieces hang from the hands holding them. Arm strength is limited, so heavier pieces need more people: light = 1, medium = 2, heavy = 3.
-- **Climbing**: Grabbing something solid above your shoulders (terrain, or a snapped or locked piece) is a climbing hold: that arm hauls you up towards it with extra strength until you let go, whichever way you look, so the other hand can reach higher. Walk forward to get over the top. About 1–1.5 m can be pulled straight up, 2 m needs a jump first, and higher needs a teammate. Grabbing something at chest height or lower is a normal grip instead (e.g. to pull a snapped piece out).
+- **Climbing**: Grabbing something solid above your shoulders (terrain, or a snapped or locked piece) is a climbing hold. The hand stays pinned and the arm becomes a stiff lever pointing where you look: look up to hang, look down to lever yourself up over your hands, and walk forward to stand up onto the ledge. About 1–1.5 m can be climbed straight away, 2 m needs a jump first, and higher needs a teammate. Grabbing something at chest height or lower is a normal grip instead (e.g. to pull a snapped piece out).
 - **Ragdoll**: A player hit by a fast-moving piece goes limp for about 2s.
 
 ## Multiplayer & Hosting
