@@ -94,6 +94,21 @@ describe("climbing", () => {
     expect(onTop(player, 2.5)).toBe(false);
   });
 
+  it("holding a wall while looking level or up doesn't lift you", () => {
+    for (const pitch of [0.9, 0.3, 0]) {
+      const { sim, player } = ledge(2.5, -0.1);
+      // Reach up the wall and grab it.
+      sim.setInput("p", reach({ pitch: 0.9 }));
+      run(sim, 1);
+      expect(Object.values(player.ragdoll.hands).some((h) => h.hold?.climbing)).toBe(true);
+      // Keep holding while looking around above the horizon.
+      sim.setInput("p", reach({ pitch }));
+      run(sim, 2);
+      expect(player.ragdoll.feet().y, `looking at pitch ${pitch}`).toBeLessThan(0.15);
+      expect(player.ragdoll.grounded).toBe(true);
+    }
+  });
+
   it("doesn't haul you up off the flat ground", () => {
     const { sim, player } = ledge(1, 3);
     // Bend down with both hands on the floor, then look up while still holding.

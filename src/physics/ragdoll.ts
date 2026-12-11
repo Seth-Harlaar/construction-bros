@@ -427,7 +427,15 @@ export class Ragdoll {
 
       const shoulder = new THREE.Vector3(sign * SHOULDER_X, SHOULDER_Y - CHEST_Y, 0).applyQuaternion(chestQuat).add(bodyPos(chest));
       const tip = this.handPosition(hand.side);
-      const climbingHand = !!hand.hold?.climbing;
+      // A climbing hold only lifts the body while the player looks down to pull. Looking level or up, the
+      // hand just holds on: grabbing a wall shouldn't float anyone up it.
+      const climbingHand = !!hand.hold?.climbing && lookDown > 0;
+      if (hand.hold?.climbing && !climbingHand) {
+        flex(upper, chest, facing, 3, 0.05);
+        flex(hand.forearm, upper, facing, 3, 0.05);
+        hand.target = tip;
+        continue;
+      }
       if (climbingHand) this.climbingNow = true;
       let toward: THREE.Vector3;
       let reach: number;
@@ -452,7 +460,7 @@ export class Ragdoll {
       const target = shoulder.clone().addScaledVector(toward, reach);
       hand.target = target.clone();
       const pointing = new THREE.Quaternion().setFromUnitVectors(DOWN, toward);
-      const stiffness = climbingHand ? 0.5 : 0.3;
+      const stiffness = climbingHand ? 0.5 * lookDown : 0.3;
       flex(upper, chest, pointing, 14, stiffness);
       flex(hand.forearm, upper, pointing, 14, stiffness);
 
@@ -462,7 +470,8 @@ export class Ragdoll {
         .sub(tip)
         .multiplyScalar(ARM_STIFFNESS)
         .addScaledVector(new THREE.Vector3(fv.x, fv.y, fv.z), -ARM_DAMPING);
-      const strength = climbingHand ? CLIMB_STRENGTH : HAND_STRENGTH;
+      // Pulling up gets stronger the further down the player looks.
+      const strength = climbingHand ? CLIMB_STRENGTH * lookDown : HAND_STRENGTH;
       if (force.length() > strength) force.setLength(strength);
       hand.strain = force.length() / strength;
       hand.force.copy(force);
@@ -472,7 +481,7 @@ export class Ragdoll {
     }
   }
 
-  /** Hauling up on, or hanging off, something solid: terrain, or a snapped or locked piece. */
+  /** Hauling up on something solid (terrain, or a snapped or locked piece) by looking down. */
   climbing(): boolean {
     return this.climbingNow;
   }

@@ -32,7 +32,7 @@ Progress tracker, grouped by area. Checked items are done and committed. Design 
 - [x] Carrying: pieces hang from the hands holding them
 - [x] Weight comes from limited arm strength: light = 1 player, medium = 2, heavy = 3 (with clear margins)
 - [ ] Heavy loads pull the carrier down and slow them
-- [x] Climbing: climbing holds pin the hand and make the arm a lever driven by where you look; walk forward to stand up onto the ledge (1–1.5 m straight away, 2 m with a jump)
+- [x] Climbing: climbing holds pin the hand; looking down levers you up (looking level or up just holds on, no floating); walk forward to stand up onto the ledge (1–1.5 m straight away, 2 m with a jump)
 - [x] Hanging from one or two hands
 - [ ] Grabbing and dragging other players
 
