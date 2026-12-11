@@ -2,29 +2,43 @@
   "name": "Sandbox Shed",
   "ghosts": true,
   "kinds": {
-    "floor": { "size": [3, 0.2, 3], "weight": "light", "color": "#b9b2a6" },
-    "wall-long": { "size": [3, 2, 0.15], "weight": "light", "color": "#e9d6a8" },
-    "wall-short": { "size": [2.7, 2, 0.15], "weight": "light", "color": "#d9c08a" },
-    "roof": { "size": [3.4, 0.15, 3.4], "weight": "light", "color": "#c0594a" },
-    "crate": { "size": [1, 1, 1], "weight": "medium", "color": "#a87a4a" },
-    "beam": { "size": [4, 0.3, 0.3], "weight": "heavy", "color": "#7a8a99" }
+    "floor": {"size": [3, 0.2, 3], "weight": "light", "color": "#b9b2a6"},
+    "wall-long": {"size": [3, 2, 0.15], "weight": "light", "color": "#e9d6a8"},
+    "wall-short": {"size": [2.7, 2, 0.15], "weight": "light", "color": "#d9c08a"},
+    "roof": {"size": [3.4, 0.15, 3.4], "weight": "light", "color": "#c0594a"},
+    "crate": {"size": [1, 1, 1], "weight": "medium", "color": "#a87a4a"},
+    "beam": {"size": [4, 0.3, 0.3], "weight": "heavy", "color": "#7a8a99"}
   },
   "pieces": [
-    { "id": "F1", "label": "F1", "kind": "floor", "position": [9, 0.1, -4] },
-    { "id": "W1", "label": "W1", "kind": "wall-long", "position": [8, 0.08, 0], "rotation": [90, 0, 0] },
-    { "id": "W2", "label": "W2", "kind": "wall-long", "position": [8, 0.08, 2.6], "rotation": [90, 0, 0] },
-    { "id": "W3", "label": "W3", "kind": "wall-short", "position": [12, 0.08, 0], "rotation": [90, 0, 0] },
-    { "id": "W4", "label": "W4", "kind": "wall-short", "position": [12, 0.08, 2.6], "rotation": [90, 0, 0] },
-    { "id": "R1", "label": "R1", "kind": "roof", "position": [13, 0.08, -4] },
-    { "id": "C1", "label": "C1", "kind": "crate", "position": [4, 0.5, 4] },
-    { "id": "B1", "label": "B1", "kind": "beam", "position": [-5, 0.15, 4] }
+    {"id": "F1", "label": "F1", "kind": "floor", "position": [9, 0.1, -4]},
+    {"id": "W1", "label": "W1", "kind": "wall-long", "position": [8, 0.08, 0], "rotation": [90, 0, 0]},
+    {"id": "W2", "label": "W2", "kind": "wall-long", "position": [8, 0.08, 2.6], "rotation": [90, 0, 0]},
+    {"id": "W3", "label": "W3", "kind": "wall-short", "position": [12, 0.08, 0], "rotation": [90, 0, 0]},
+    {"id": "W4", "label": "W4", "kind": "wall-short", "position": [12, 0.08, 2.6], "rotation": [90, 0, 0]},
+    {"id": "R1", "label": "R1", "kind": "roof", "position": [13, 0.08, -4]},
+    {"id": "C1", "label": "C1", "kind": "crate", "position": [4, 0.5, 4]},
+    {"id": "B1", "label": "B1", "kind": "beam", "position": [-5, 0.15, 4]}
   ],
   "slots": [
-    { "id": "floor", "kind": "floor", "position": [0, 0.1, 0] },
-    { "id": "wall-front", "kind": "wall-long", "position": [0, 1.2, 1.425] },
-    { "id": "wall-back", "kind": "wall-long", "position": [0, 1.2, -1.425] },
-    { "id": "wall-left", "kind": "wall-short", "position": [-1.425, 1.2, 0], "rotation": [0, 90, 0] },
-    { "id": "wall-right", "kind": "wall-short", "position": [1.425, 1.2, 0], "rotation": [0, 90, 0] },
-    { "id": "roof", "kind": "roof", "position": [0, 2.275, 0] }
+    {"id": "floor", "kind": "floor", "position": [0, 0.1, 0]},
+    {"id": "wall-front", "kind": "wall-long", "position": [0, 1.2, 1.425]},
+    {"id": "wall-back", "kind": "wall-long", "position": [0, 1.2, -1.425]},
+    {"id": "wall-left", "kind": "wall-short", "position": [-1.425, 1.2, 0], "rotation": [0, 90, 0]},
+    {"id": "wall-right", "kind": "wall-short", "position": [1.425, 1.2, 0], "rotation": [0, 90, 0]},
+    {"id": "roof", "kind": "roof", "position": [0, 2.275, 0]}
+  ],
+  "terrain": [
+    {"size": [3, 0.15, 0.3], "position": [-8, 0.075, 1], "color": "#b8b4aa"},
+    {"size": [2.5, 0.2, 4.123], "position": [-8, 0.4, -4], "rotation": [14.04, 0, 0], "color": "#b5ab95"},
+    {"size": [2.5, 0.25, 1], "position": [-11, 0.125, -2.5]},
+    {"size": [2.5, 0.5, 1], "position": [-11, 0.25, -3.5]},
+    {"size": [2.5, 0.75, 1], "position": [-11, 0.375, -4.5]},
+    {"size": [2.5, 1.0, 1], "position": [-11, 0.5, -5.5]},
+    {"size": [5.6, 1, 3], "position": [-9.5, 0.5, -7.5]},
+    {"size": [2, 1, 2], "position": [-15, 0.5, 0], "color": "#8f9aa3"},
+    {"size": [2, 1.5, 2], "position": [-15, 0.75, -3], "color": "#86929c"},
+    {"size": [2, 2, 2], "position": [-15, 1, -6], "color": "#7d8a95"},
+    {"size": [2, 2.5, 2], "position": [-15, 1.25, -9], "color": "#74828e"},
+    {"size": [0.3, 0.6, 5], "position": [-18.5, 0.3, -4], "color": "#9c7a52"}
   ]
 }

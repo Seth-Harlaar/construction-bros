@@ -25,6 +25,8 @@ Click the game to capture the mouse; Esc releases it.
 
 A raised hand sticks to whatever it touches until you let go of that button. Light pieces need one person, medium two, heavy three.
 
+To climb, raise both arms high, walk into a ledge so your hands come down on top of it, and keep walking forward. For a 2 m wall, jump first. The sandbox has a terrain course to the left of the spawn for trying movement and climbing.
+
 ## Layout
 
 - `src/game/` — the simulation (host only): level data, pieces, snapping, locking, scoring

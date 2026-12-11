@@ -31,8 +31,9 @@ Progress tracker, grouped by area. Checked items are done and committed. Design 
 - [x] Carrying: pieces hang from the hands holding them
 - [x] Weight comes from limited arm strength: light = 1 player, medium = 2, heavy = 3
 - [ ] Heavy loads pull the carrier down and slow them
-- [ ] Climbing: grab a high point, pull up, walk forward
-- [ ] Hanging from one or two hands
+- [x] Climbing: grab something solid above your shoulders and get hauled up; walk forward over the top (1–1.5 m by pulling, 2 m with a jump)
+- [x] Hand over hand: a climbing arm keeps holding you up while the other reaches
+- [x] Hanging from one or two hands
 - [ ] Grabbing and dragging other players
 
 ## Building
@@ -92,6 +93,8 @@ Progress tracker, grouped by area. Checked items are done and committed. Design 
 - [ ] Small office block
 
 ## World & Art
+- [x] Terrain blocks in the level format (ramps, steps, ledges)
+- [x] Sandbox terrain course: curb, stairs, ramp, platform, 1 / 1.5 / 2 / 2.5 m climbing blocks, balance beam
 - [ ] Material yard area separate from the build site
 - [ ] Site dressing: fence, cranes, containers, trucks (Majadroid, Kenney)
 - [ ] Kenney Building Kit models for walls, floors, roofs

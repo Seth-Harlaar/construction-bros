@@ -38,6 +38,16 @@ export interface SlotDef {
   rotation?: Vec3;
 }
 
+/** Fixed scenery: a box that can be walked on, climbed and grabbed. */
+export interface TerrainBlock {
+  /** Full box size in metres. */
+  size: Vec3;
+  position: Vec3;
+  /** Euler XYZ in degrees, e.g. tilted about X for a ramp. */
+  rotation?: Vec3;
+  color?: string;
+}
+
 export interface LevelData {
   name: string;
   /** Show ghost outlines of empty slots. */
@@ -45,4 +55,5 @@ export interface LevelData {
   kinds: Record<string, PieceKind>;
   pieces: PieceDef[];
   slots: SlotDef[];
+  terrain?: TerrainBlock[];
 }

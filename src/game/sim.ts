@@ -4,7 +4,7 @@ import { CHEST_Y, Ragdoll, type HandSide } from "../physics/ragdoll";
 import { cameraPose } from "./camera";
 import { emptyInput, type PlayerInput } from "./input";
 import type { LevelData, SlotDef } from "./level";
-import { Piece } from "./piece";
+import { eulerDegrees, Piece } from "./piece";
 import { findSnapSlot, slotTransform, snapDistance } from "./snapping";
 
 export const TICK_RATE = 60;
@@ -20,7 +20,10 @@ export const LOCK_SECONDS = 5;
 export const UNLOCK_SECONDS = 8;
 /** Loose pieces only snap while moving slower than this (m/s), so things flying past don't get caught. */
 const SNAP_MAX_SPEED = 2;
-/** A hand pulling a snapped piece at this share of its strength or more is trying to pull it out... */
+/**
+ * A hand hauling a snapped piece towards the player (more sideways than down, so climbing on it doesn't
+ * count) at this share of its strength or more is trying to pull it out...
+ */
 const PULL_STRAIN = 0.9;
 /** ...and pulls it out after keeping that up for this long. */
 const PULL_TICKS = Math.round(TICK_RATE * 0.3);
@@ -68,6 +71,7 @@ export class Sim {
   /** Which player each ragdoll collider belongs to, so a player's own parts don't collide. */
   private readonly ownerByCollider = new Map<number, string>();
   private readonly hooks: RAPIER.PhysicsHooks;
+  private readonly ground: RAPIER.RigidBody;
   private readonly eventQueue = new RAPIER.EventQueue(true);
   /** How many ticks in a row each snapped piece has been pulled hard. */
   private readonly pulling = new Map<Piece, number>();
@@ -79,8 +83,18 @@ export class Sim {
     this.world.timestep = DT;
 
     // Ground: a big flat slab with its top surface at y = 0.
-    const ground = this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0, -0.5, 0));
-    this.world.createCollider(RAPIER.ColliderDesc.cuboid(50, 0.5, 50).setFriction(0.9), ground);
+    this.ground = this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0, -0.5, 0));
+    this.world.createCollider(RAPIER.ColliderDesc.cuboid(50, 0.5, 50).setFriction(0.9), this.ground);
+
+    for (const block of level.terrain ?? []) {
+      const [x, y, z] = block.position;
+      const q = eulerDegrees(block.rotation);
+      const body = this.world.createRigidBody(
+        RAPIER.RigidBodyDesc.fixed().setTranslation(x, y, z).setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }),
+      );
+      const [sx, sy, sz] = block.size;
+      this.world.createCollider(RAPIER.ColliderDesc.cuboid(sx / 2, sy / 2, sz / 2).setFriction(0.9), body);
+    }
 
     for (const def of level.pieces) {
       const kind = level.kinds[def.kind];
@@ -103,7 +117,7 @@ export class Sim {
   }
 
   addPlayer(id: string, spawn: THREE.Vector3, yaw = 0): SimPlayer {
-    const ragdoll = new Ragdoll(this.world, spawn, yaw);
+    const ragdoll = new Ragdoll(this.world, spawn, yaw, (body) => body.handle !== this.ground.handle);
     for (const part of ragdoll.parts.values()) this.ownerByCollider.set(part.collider.handle, id);
     const player: SimPlayer = { id, ragdoll, input: { ...emptyInput(), yaw }, aim: null, interactSpent: false };
     this.players.set(id, player);
@@ -249,7 +263,9 @@ export class Sim {
     for (const player of this.players.values()) {
       for (const hand of Object.values(player.ragdoll.hands)) {
         const piece = hand.hold && this.pieceByBody.get(hand.hold.body.handle);
-        if (piece?.state === "snapped" && !piece.slide && hand.strain >= PULL_STRAIN) pulled.add(piece);
+        if (piece?.state !== "snapped" || piece.slide || hand.strain < PULL_STRAIN) continue;
+        const sideways = Math.hypot(hand.force.x, hand.force.z);
+        if (sideways > -hand.force.y) pulled.add(piece);
       }
     }
     for (const piece of [...this.pulling.keys()]) if (!pulled.has(piece)) this.pulling.delete(piece);

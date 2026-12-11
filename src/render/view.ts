@@ -2,11 +2,13 @@ import * as THREE from "three";
 import { cameraPose } from "../game/camera";
 import type { Sim, SimEvent } from "../game/sim";
 import { BlobPerson, shirtColor } from "./people";
+import { eulerDegrees } from "../game/piece";
 import { createGhostMesh, createPieceMesh } from "./pieces";
 
 const FLASH_MS = 400;
 const WHITE = new THREE.Color(0xffffff);
 const LOCKED_TINT = new THREE.Color(0xb8c4d0);
+const TERRAIN_COLOR = 0xa3a29b;
 /** How quickly the camera catches up with the player (per second). Smooths out ragdoll wobble. */
 const CAMERA_FOLLOW = 12;
 
@@ -46,6 +48,18 @@ export class GameView {
     );
     ground.receiveShadow = true;
     this.scene.add(ground);
+
+    for (const block of sim.level.terrain ?? []) {
+      const mesh = new THREE.Mesh(
+        new THREE.BoxGeometry(...block.size),
+        new THREE.MeshStandardMaterial({ color: block.color ?? TERRAIN_COLOR, roughness: 0.9 }),
+      );
+      mesh.position.set(...block.position);
+      mesh.quaternion.copy(eulerDegrees(block.rotation));
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      this.scene.add(mesh);
+    }
 
     for (const piece of sim.pieces.values()) {
       const mesh = createPieceMesh(piece);

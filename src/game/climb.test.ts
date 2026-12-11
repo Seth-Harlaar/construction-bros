@@ -1,0 +1,131 @@
+import RAPIER from "@dimforge/rapier3d-compat";
+import * as THREE from "three";
+import { beforeAll, describe, expect, it } from "vitest";
+import { sandbox } from "../levels";
+import { emptyInput, type PlayerInput } from "./input";
+import type { LevelData } from "./level";
+import { Sim, TICK_RATE, type SimPlayer } from "./sim";
+
+beforeAll(async () => {
+  await RAPIER.init();
+});
+
+function run(sim: Sim, seconds: number): void {
+  for (let i = 0; i < Math.round(seconds * TICK_RATE); i++) sim.step();
+}
+
+/** A solid block 3 m wide with its near face at z = -0.5, and a player facing it. */
+function ledge(height: number, playerZ = 0): { sim: Sim; player: SimPlayer } {
+  const level: LevelData = {
+    name: "ledge",
+    ghosts: false,
+    kinds: {},
+    pieces: [],
+    slots: [],
+    terrain: [{ size: [3, height, 3], position: [0, height / 2, -2] }],
+  };
+  const sim = new Sim(level);
+  const player = sim.addPlayer("p", new THREE.Vector3(0, 0, playerZ));
+  run(sim, 1);
+  return { sim, player };
+}
+
+const reach = (extra: Partial<PlayerInput> = {}): PlayerInput => ({
+  ...emptyInput(),
+  grabLeft: true,
+  grabRight: true,
+  ...extra,
+});
+
+/** Standing on top of a block of this height, some way past its edge (allowing for a crouch). */
+function onTop(player: SimPlayer, height: number): boolean {
+  const feet = player.ragdoll.feet();
+  return player.ragdoll.grounded && feet.y > height - 0.4 && feet.z < -0.9;
+}
+
+describe("climbing", () => {
+  for (const height of [1, 1.5]) {
+    it(`pulls up onto a ${height} m ledge: arms up, walk in, look down and keep walking`, () => {
+      const { sim, player } = ledge(height);
+      sim.setInput("p", reach({ pitch: 1.1, moveZ: 1 }));
+      run(sim, 1.5);
+      sim.setInput("p", reach({ pitch: -1, moveZ: 1 }));
+      run(sim, 2.5);
+      expect(onTop(player, height)).toBe(true);
+    });
+  }
+
+  it("needs a jump to get onto a 2 m wall", () => {
+    // Without jumping, the hands catch the face below the top and the player just hangs.
+    const stuck = ledge(2);
+    stuck.sim.setInput("p", reach({ pitch: 1.1, moveZ: 1 }));
+    run(stuck.sim, 1.5);
+    stuck.sim.setInput("p", reach({ pitch: -1, moveZ: 1 }));
+    run(stuck.sim, 2.5);
+    expect(onTop(stuck.player, 2)).toBe(false);
+
+    // Arms up, jump, sweep the arms down onto the top as you rise, then pull.
+    const { sim, player } = ledge(2, 0.1);
+    sim.setInput("p", reach({ pitch: 1.1 }));
+    run(sim, 0.5);
+    sim.setInput("p", reach({ pitch: 1.1, jump: true, moveZ: 1 }));
+    sim.step();
+    for (let i = 0; i < TICK_RATE / 2; i++) {
+      sim.setInput("p", reach({ pitch: 1.1 - i * 0.07, moveZ: 1 }));
+      sim.step();
+    }
+    sim.setInput("p", reach({ pitch: -1, moveZ: 1 }));
+    run(sim, 2.5);
+    expect(onTop(player, 2)).toBe(true);
+  });
+
+  it("can't get onto a 2.5 m wall alone", () => {
+    const { sim, player } = ledge(2.5, 0.1);
+    sim.setInput("p", reach({ pitch: 1.1 }));
+    run(sim, 0.5);
+    sim.setInput("p", reach({ pitch: 1.1, jump: true, moveZ: 1 }));
+    sim.step();
+    for (let i = 0; i < TICK_RATE / 2; i++) {
+      sim.setInput("p", reach({ pitch: 1.1 - i * 0.07, moveZ: 1 }));
+      sim.step();
+    }
+    sim.setInput("p", reach({ pitch: -1, moveZ: 1 }));
+    run(sim, 2.5);
+    expect(onTop(player, 2.5)).toBe(false);
+  });
+
+  it("doesn't haul you up off the flat ground", () => {
+    const { sim, player } = ledge(1, 3);
+    // Bend down with both hands on the floor, then look up while still holding.
+    sim.setInput("p", reach({ pitch: -1.2 }));
+    run(sim, 1.5);
+    sim.setInput("p", reach({ pitch: 0.5 }));
+    run(sim, 1);
+    expect(player.ragdoll.climbing()).toBe(false);
+    expect(player.ragdoll.feet().y).toBeLessThan(0.2);
+  });
+});
+
+describe("sandbox terrain", () => {
+  /** Walk straight towards -z from a start point for a while; returns the feet position. */
+  function walk(start: THREE.Vector3, seconds: number): THREE.Vector3 {
+    const sim = new Sim(sandbox);
+    const player = sim.addPlayer("p", start);
+    run(sim, 0.5);
+    sim.setInput("p", { ...emptyInput(), moveZ: 1 });
+    run(sim, seconds);
+    return player.ragdoll.feet();
+  }
+
+  it("walks up the stairs onto the platform", () => {
+    const feet = walk(new THREE.Vector3(-11, 0, 0), 2.5);
+    expect(feet.z).toBeLessThan(-6.2);
+    expect(feet.y).toBeGreaterThan(0.85);
+  });
+
+  it("walks up the ramp onto the platform", () => {
+    const feet = walk(new THREE.Vector3(-8, 0, 0.5), 2.5);
+    expect(feet.z).toBeLessThan(-6.2);
+    expect(feet.y).toBeGreaterThan(0.85);
+  });
+});
