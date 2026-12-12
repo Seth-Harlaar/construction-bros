@@ -15,9 +15,9 @@ export const INTERACT_REACH = 3;
 /** How far the aim ray looks from the camera. Hits still have to be within INTERACT_REACH. */
 const AIM_RAY_LENGTH = 15;
 /** Seconds of hammering for one player to lock a snapped piece. More players hammer faster. */
-export const LOCK_SECONDS = 5;
+export const LOCK_SECONDS = 3.75;
 /** Seconds of prying for one player to unlock a locked piece. */
-export const UNLOCK_SECONDS = 8;
+export const UNLOCK_SECONDS = 6;
 /**
  * Pieces nobody is holding only snap while moving slower than this (m/s), so things flying past don't get
  * caught. Held pieces snap at any speed: walking a piece into place is the point.

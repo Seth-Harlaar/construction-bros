@@ -21,8 +21,8 @@ Click the game to capture the mouse; Esc releases it.
 | Dive | Space again while in the air (at least 0.5 m up) |
 | Bend over / stand up | Look down / up |
 | Reach and grab with left / right hand | Hold left / right mouse |
-| Lock a snapped piece | Hold E (5 s) |
-| Pry a locked piece loose | Hold E (8 s) |
+| Lock a snapped piece | Hold E (3.75 s) |
+| Pry a locked piece loose | Hold E (6 s) |
 
 A raised hand sticks to whatever it touches until you let go of that button. Light pieces need one person, medium two, heavy three.
 
