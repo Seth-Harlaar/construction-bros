@@ -148,8 +148,12 @@ const JUMP_LAND_DELAY = 0.2;
  * ground) to launch forward and belly-flop, lie there for DIVE_DOWN seconds, then get back up.
  */
 const DIVE_MIN_HEIGHT = 0.5;
-const DIVE_SPEED = 4;
-const DIVE_LIFT = 1.5;
+const DIVE_SPEED = 2;
+/** A dive never sends the body forward faster than this (m/s), however fast the player was going. */
+const DIVE_MAX_SPEED = 2.8;
+const DIVE_LIFT = 1;
+/** Share of horizontal speed lost each tick while lying on the ground after a dive, so it doesn't slide far. */
+const DOWN_FRICTION = 0.15;
 /** How far the body tips forward towards lying flat (radians). */
 const DIVE_TILT = 1.35;
 const DIVE_DOWN = 1;
@@ -416,6 +420,11 @@ export class Ragdoll {
     const v = pelvis.linvel();
     if (this.downTime > 0) {
       this.downTime -= dt;
+      // Lying on the floor: scrub off sliding speed.
+      for (const part of this.parts.values()) {
+        const lv = part.body.linvel();
+        part.body.setLinvel({ x: lv.x * (1 - DOWN_FRICTION), y: lv.y, z: lv.z * (1 - DOWN_FRICTION) }, true);
+      }
       this.balance = 0;
     } else {
       this.balance = Math.min(1, this.balance + dt / BALANCE_RECOVER);
@@ -433,7 +442,8 @@ export class Ragdoll {
 
     // Walking: accelerate the pelvis towards the wished velocity.
     wish.multiplyScalar(climbing ? CLIMB_SPEED : input.run ? RUN_SPEED : WALK_SPEED);
-    const control = this.diving ? 0 : Math.max(0.25, this.balance);
+    // No walking while diving or lying down; it comes back as the player gets up.
+    const control = this.diving || this.downTime > 0 ? 0 : Math.max(0.25, this.balance);
     const accel = control * (this.grounded ? GROUND_ACCEL : climbing ? CLIMB_ACCEL : AIR_ACCEL);
     pelvis.applyImpulse(
       { x: (wish.x - v.x) * accel * this.totalMass * dt, y: 0, z: (wish.z - v.z) * accel * this.totalMass * dt },
@@ -458,10 +468,9 @@ export class Ragdoll {
       const ahead = new THREE.Vector3(-Math.sin(input.yaw), 0, -Math.cos(input.yaw));
       for (const part of this.parts.values()) {
         const lv = part.body.linvel();
-        part.body.setLinvel(
-          { x: lv.x + ahead.x * DIVE_SPEED, y: Math.max(lv.y, 0) + DIVE_LIFT, z: lv.z + ahead.z * DIVE_SPEED },
-          true,
-        );
+        const flat = new THREE.Vector3(lv.x, 0, lv.z).addScaledVector(ahead, DIVE_SPEED);
+        if (flat.length() > DIVE_MAX_SPEED) flat.setLength(DIVE_MAX_SPEED);
+        part.body.setLinvel({ x: flat.x, y: Math.max(lv.y, 0) + DIVE_LIFT, z: flat.z }, true);
       }
       this.diving = true;
       this.diveUsed = true;

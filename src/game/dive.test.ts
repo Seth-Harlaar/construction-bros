@@ -55,7 +55,9 @@ describe("diving", () => {
     expect(player.ragdoll.diving).toBe(false);
     expect(maxTilt).toBeGreaterThan(1);
     // Yaw 0 faces -Z: the dive carried the player well forward.
-    expect(player.ragdoll.feet().z).toBeLessThan(start.z - 1.5);
+    expect(player.ragdoll.feet().z).toBeLessThan(start.z - 1);
+    // ...but not too far.
+    expect(player.ragdoll.feet().z).toBeGreaterThan(start.z - 3);
 
     // Lies on the floor for a moment...
     run(sim, 0.6);
