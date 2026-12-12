@@ -72,7 +72,7 @@ Desktop only (keyboard and mouse).
 | Emote / shout                 | 1–4                       |
 
 - **Camera**: Third person, so players can see what they're carrying and watch each other fail.
-- **Body**: Players are active ragdolls: physics bodies that hold themselves upright, wobble when knocked, and bend over when looking down. They are short and round with long arms, drawn as one smooth blob, in hard hats.
+- **Body**: Players are active ragdolls: physics bodies that hold themselves upright, wobble when knocked, and bend over when looking down. They use rigged low-poly character models (a worker for now) whose bones copy the ragdoll every frame, so they flop, bend and climb with the physics.
 - **Hands**: Each mouse button raises one arm towards whatever is under the crosshair, as far as the arm reaches. The hand grabs what it touches once it gets there (or comes to rest against something), not things it brushes past on the way, and stays stuck to that exact spot until that button is released.
 - **Carrying**: Pieces hang from the hands holding them. Arm strength is limited, so heavier pieces need more people: light = 1, medium = 2, heavy = 3.
 - **Climbing**: Grabbing something solid above your shoulders (terrain, or a snapped or locked piece) is a climbing hold. The hand stays pinned. Looking level or up, it just holds on and doesn't lift you. Looking down pulls: the arm becomes a stiff lever, stronger the further down you look, that lifts you up over your hands; walk forward to stand up onto the ledge. About 1–1.5 m can be climbed straight away, 2 m needs a jump first, and higher needs a teammate. Grabbing something at chest height or lower is a normal grip instead (e.g. to pull a snapped piece out).

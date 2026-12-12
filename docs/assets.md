@@ -14,7 +14,12 @@ To save space, only glTF/glb copies were kept where a pack had them. The zips ar
 
 Every pack below includes a CC0 license file (free for commercial use, no attribution required), except where noted.
 
-### Characters & Animations
+### Characters (in use)
+| Pack | Formats | Contents |
+|------|---------|----------|
+| Google Drive character pack (`gdrive-gltf`) | glTF (converted to glb) | 52 rigged, animated low-poly characters: workers, soldiers, chefs, doctors, knights, ninjas, pirates, vikings, zombies, a cow, a pug and more. One shared 23-bone skeleton and 17 clips (Idle, Walk, Run, Jump, Walk_Carry, PickUp, Victory, ...). **All copied to `public/models/characters/`; players use Worker_Male for now.** No license file; looks like Quaternius' Ultimate Animated Character Pack (CC0), unconfirmed. |
+
+### Characters & Animations (not used)
 | Pack | Formats | Contents |
 |------|---------|----------|
 | KayKit Adventurers 2.0 (free) | glTF, glb | Barbarian, Knight, Mage, Ranger, Rogue, Rogue Hooded. Medium rig. Not used: players are simple shape-people ragdolls. |

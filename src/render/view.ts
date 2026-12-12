@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { cameraPose } from "../game/camera";
 import type { Sim, SimEvent } from "../game/sim";
+import type { GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { RagdollCharacter } from "./character";
 import { BlobPerson, shirtColor } from "./people";
 import { eulerDegrees } from "../game/piece";
 import { createGhostMesh, createPieceMesh } from "./pieces";
@@ -17,7 +19,9 @@ export class GameView {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(65, 1, 0.1, 500);
-  private readonly people = new Map<string, BlobPerson>();
+  /** Each player is drawn as a blob until the character model has loaded, then as the model. */
+  private readonly people = new Map<string, { blob: BlobPerson; character: RagdollCharacter | null }>();
+  private characterModel: GLTF | null = null;
   private readonly pieceMeshes = new Map<string, THREE.Mesh>();
   private readonly ghostMeshes = new Map<string, THREE.Mesh>();
   /** Pieces currently flashing, with the time the flash started. */
@@ -84,6 +88,11 @@ export class GameView {
     this.renderer.setSize(window.innerWidth, window.innerHeight);
   }
 
+  /** Swap players' blobs for the character model once it has loaded. */
+  setCharacterModel(gltf: GLTF): void {
+    this.characterModel = gltf;
+  }
+
   handleEvents(events: SimEvent[]): void {
     const now = performance.now();
     for (const event of events) {
@@ -117,11 +126,17 @@ export class GameView {
     for (const player of this.sim.players.values()) {
       let person = this.people.get(player.id);
       if (!person) {
-        person = new BlobPerson(player.ragdoll, shirtColor(this.people.size));
-        this.scene.add(person.root);
+        person = { blob: new BlobPerson(player.ragdoll, shirtColor(this.people.size)), character: null };
+        this.scene.add(person.blob.root);
         this.people.set(player.id, person);
       }
-      person.update();
+      if (!person.character && this.characterModel) {
+        person.character = new RagdollCharacter(this.characterModel, player.ragdoll);
+        this.scene.add(person.character.root);
+        this.scene.remove(person.blob.root);
+      }
+      if (person.character) person.character.update();
+      else person.blob.update();
     }
 
     const local = this.sim.players.get(this.localPlayerId);
