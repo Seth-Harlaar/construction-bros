@@ -85,7 +85,7 @@ const HAND_LOCAL = new THREE.Vector3(0, -0.16, 0);
 const HAND_GRAB_RADIUS = 0.12;
 
 /** Most force one arm can pull with (N). Sets how many carriers each weight class needs. */
-export const HAND_STRENGTH = 400;
+export const HAND_STRENGTH = 450;
 /**
  * Arms pull harder on things that don't move (terrain, snapped and locked pieces), so players can haul
  * themselves up. Two hands comfortably beat body weight (~660 N); one hand just about holds it.
@@ -111,9 +111,16 @@ const MANTLE_LEAN = 0.35;
 const MANTLE_PROBE_AHEAD = 0.45;
 const MANTLE_PROBE_ABOVE = 0.35;
 /** A reaching hand grabs what it touches only once it's this close to where it's reaching for... */
-const GRAB_ARRIVED = 0.25;
-/** ...or once it has come to rest against something (m/s relative to the chest). */
+const GRAB_ARRIVED = 0.1;
+/**
+ * ...or once it has been pressed still against something (slower than this, m/s relative to the chest)
+ * for this long. Arms slide along surfaces, so a hand swinging up a wall slides to where it's pointing
+ * instead of grabbing the first spot it touches.
+ */
 const GRAB_SETTLED_SPEED = 0.8;
+const GRAB_SETTLED_TICKS = 15;
+/** Arms are slippery so reaching hands slide along walls rather than catching on them. */
+const ARM_FRICTION = 0.1;
 /**
  * Arms move the hand towards its target by asking for a velocity (distance × ARM_GAIN, relative to the
  * chest) and closing ARM_BLEND of the gap each tick, rather than a stiff spring with heavy damping, which
@@ -175,6 +182,8 @@ export interface Hand {
   hold: HandHold | null;
   /** Let go by the game (e.g. a piece snapped in): won't grab again until the button is released. */
   blocked: boolean;
+  /** Ticks the reaching hand has been pressed still against something without arriving. */
+  settledTicks: number;
   /** How hard the arm pulled last tick, 0 (relaxed) to 1 (full strength). */
   strain: number;
   /** The force the arm pulled the hand with last tick (N). */
@@ -286,7 +295,7 @@ export class Ragdoll {
       const { shape } = spec;
       const desc = (shape.type === "ball" ? RAPIER.ColliderDesc.ball(shape.radius) : RAPIER.ColliderDesc.capsule(shape.halfHeight, shape.radius))
         .setMass(spec.mass)
-        .setFriction(0.8)
+        .setFriction(ARM_PARTS.has(name) ? ARM_FRICTION : 0.8)
         .setActiveHooks(RAPIER.ActiveHooks.FILTER_CONTACT_PAIRS);
       // Legs collide with nothing.
       if (!spec.solid) desc.setCollisionGroups(0);
@@ -307,8 +316,8 @@ export class Ragdoll {
     }
 
     this.hands = {
-      left: { side: "left", forearm: this.part("forearmL").body, hold: null, reaching: false, blocked: false, strain: 0, force: new THREE.Vector3(), target: null },
-      right: { side: "right", forearm: this.part("forearmR").body, hold: null, reaching: false, blocked: false, strain: 0, force: new THREE.Vector3(), target: null },
+      left: { side: "left", forearm: this.part("forearmL").body, hold: null, reaching: false, blocked: false, settledTicks: 0, strain: 0, force: new THREE.Vector3(), target: null },
+      right: { side: "right", forearm: this.part("forearmR").body, hold: null, reaching: false, blocked: false, settledTicks: 0, strain: 0, force: new THREE.Vector3(), target: null },
     };
   }
 
@@ -332,11 +341,8 @@ export class Ragdoll {
     return HAND_LOCAL.clone().applyQuaternion(bodyQuat(forearm)).add(bodyPos(forearm));
   }
 
-  /**
-   * Apply this tick's balance, movement and arm forces. Call before world.step().
-   * @param aimPoint what's under the crosshair (or a point far along the camera ray): reaching hands go there.
-   */
-  control(input: PlayerInput, dt: number, aimPoint?: THREE.Vector3): void {
+  /** Apply this tick's balance, movement and arm forces. Call before world.step(). */
+  control(input: PlayerInput, dt: number): void {
     const own = (c: RAPIER.Collider) => !this.owns(c);
     const pelvis = this.part("pelvis").body;
     const chest = this.part("chest").body;
@@ -466,17 +472,16 @@ export class Ragdoll {
         const lean = 1 - (1 - MANTLE_LEAN) * lookDown;
         toward = new THREE.Vector3(aim.x * lean, aim.y, aim.z * lean).normalize();
         reach = ARM_LENGTH + (MANTLE_REACH - ARM_LENGTH) * lookDown;
-      } else if (hand.hold?.body.isDynamic()) {
-        // Carrying: the arm follows where the player looks (a teammate in the crosshair shouldn't drag it).
+      } else {
+        // Straight out from the shoulder the way the player faces, tilted up or down with where they look.
+        // Both arms stay parallel rather than turning in towards the crosshair.
         toward = aim;
         reach = ARM_LENGTH;
-      } else {
-        // Reaching, or gripping something solid without climbing it: go for what's under the crosshair, as
-        // far as the arm goes. A grip on a snapped piece only strains once the player looks or moves away.
-        const point = aimPoint ?? shoulder.clone().addScaledVector(aim, 10);
-        toward = point.clone().sub(shoulder);
-        reach = Math.min(toward.length(), ARM_LENGTH);
-        toward.normalize();
+        if (!hand.hold) {
+          // Something closer than arm's length along that line: put the hand right where the line meets it.
+          const blocked = this.world.castRay(new RAPIER.Ray(shoulder, aim), ARM_LENGTH, true, undefined, undefined, undefined, undefined, own);
+          if (blocked) reach = blocked.timeOfImpact;
+        }
       }
       const target = shoulder.clone().addScaledVector(toward, reach);
       hand.target = target.clone();
@@ -524,8 +529,9 @@ export class Ragdoll {
       const arrived = !!hand.target && tip.distanceTo(hand.target) <= GRAB_ARRIVED;
       const hv = hand.forearm.linvel();
       const cv = this.part("chest").body.linvel();
-      const settled = Math.hypot(hv.x - cv.x, hv.y - cv.y, hv.z - cv.z) <= GRAB_SETTLED_SPEED;
-      if (!arrived && !settled) continue;
+      const still = Math.hypot(hv.x - cv.x, hv.y - cv.y, hv.z - cv.z) <= GRAB_SETTLED_SPEED;
+      hand.settledTicks = still ? hand.settledTicks + 1 : 0;
+      if (!arrived && hand.settledTicks < GRAB_SETTLED_TICKS) continue;
       const touched = this.world.intersectionWithShape(
         tip,
         { x: 0, y: 0, z: 0, w: 1 },

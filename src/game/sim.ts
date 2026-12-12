@@ -56,7 +56,7 @@ export interface SimPlayer {
   input: PlayerInput;
   /** The piece under the crosshair, if it is within reach. */
   aim: Aim | null;
-  /** Whatever is under the crosshair (or a point far along the camera ray); reaching hands go there. */
+  /** Whatever is under the crosshair (or a point far along the camera ray). */
   aimPoint: THREE.Vector3;
   /** Set when this player finishes locking or unlocking, so holding E doesn't immediately undo it. */
   interactSpent: boolean;
@@ -181,7 +181,7 @@ export class Sim {
   step(): void {
     for (const player of this.players.values()) {
       this.updateAim(player);
-      player.ragdoll.control(player.input, DT, player.aimPoint);
+      player.ragdoll.control(player.input, DT);
     }
     this.updateLocking();
     this.updateSlides();

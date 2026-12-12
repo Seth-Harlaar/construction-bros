@@ -44,7 +44,7 @@ describe("snapping loose pieces", () => {
     const floor = sim.pieces.get("F1")!;
     floor.body.setTranslation({ x: 0, y: 0.1, z: 2.5 }, true);
     floor.body.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
-    const player = sim.addPlayer("p", new THREE.Vector3(0, 0.2, 4.6));
+    const player = sim.addPlayer("p", new THREE.Vector3(0, 0.2, 4.3));
     run(sim, 1);
     // Bend down to the near edge and grab it with both hands, then walk it towards the slot.
     sim.setInput("p", { ...emptyInput(), pitch: -1.2, grabLeft: true, grabRight: true });
@@ -77,7 +77,7 @@ describe("snapping loose pieces", () => {
     expect(floor.state).toBe("snapped");
 
     // Stand just off the near edge, bend down and grab it.
-    const player = sim.addPlayer("p", new THREE.Vector3(0, 0, 2.1));
+    const player = sim.addPlayer("p", new THREE.Vector3(0, 0, 1.85));
     run(sim, 1);
     sim.setInput("p", { ...emptyInput(), pitch: -1.2, grabLeft: true, grabRight: true });
     run(sim, 1.5);

@@ -28,8 +28,8 @@ Progress tracker, grouped by area. Checked items are done and committed. Design 
 - [ ] Players can bump and shove each other
 
 ## Arms & Grabbing
-- [x] Left/right mouse raise the left/right arm towards what's under the crosshair
-- [x] Hands grab once they arrive or come to rest, not things they brush past on the way
+- [x] Left/right mouse raise the left/right arm straight out, tilted up/down with the look direction
+- [x] Hands grab once they arrive (sliding along surfaces), not things they brush past on the way
 - [x] A raised hand sticks to whatever it touches (pieces, ground, walls, other players)
 - [x] Hands stay stuck until that button is released
 - [x] Carrying: pieces hang from the hands holding them

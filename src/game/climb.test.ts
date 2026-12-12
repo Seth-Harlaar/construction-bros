@@ -122,7 +122,7 @@ describe("climbing", () => {
 });
 
 describe("reaching", () => {
-  it("grabs a wall where the crosshair points, even standing right up against it", () => {
+  it("grabs a wall where the arm points, even standing right up against it", () => {
     for (const pitch of [0.1, 0.35]) {
       const { sim, player } = ledge(2.5, -0.15);
       // Point at the wall just in front and reach with the right hand.

@@ -9,8 +9,8 @@ beforeAll(async () => {
   await RAPIER.init();
 });
 
-/** Bar centre height that counts as carried clear of the ground (it rests at 0.15). */
-const LIFTED = 0.4;
+/** Bar centre height that counts as carried clear of the ground (it rests at 0.15; too heavy stays below 0.26). */
+const LIFTED = 0.3;
 
 function run(sim: Sim, seconds: number): void {
   for (let i = 0; i < Math.round(seconds * TICK_RATE); i++) sim.step();
@@ -76,12 +76,12 @@ describe("carrying with hands", () => {
   });
 
   it("a medium piece needs two players", () => {
-    expect(liftHeight("medium", 1)).toBeLessThan(0.3);
+    expect(liftHeight("medium", 1)).toBeLessThan(0.26);
     expect(liftHeight("medium", 2)).toBeGreaterThan(LIFTED);
   });
 
   it("a heavy piece needs three players", () => {
-    expect(liftHeight("heavy", 2)).toBeLessThan(0.3);
+    expect(liftHeight("heavy", 2)).toBeLessThan(0.26);
     expect(liftHeight("heavy", 3)).toBeGreaterThan(LIFTED);
   });
 
@@ -93,6 +93,6 @@ describe("carrying with hands", () => {
     sim.setInput(player.id, { ...emptyInput(), pitch: 0 });
     run(sim, 2);
     expect(sim.heldBy(player)).toEqual([]);
-    expect(sim.pieces.get("bar")!.position().y).toBeLessThan(0.3);
+    expect(sim.pieces.get("bar")!.position().y).toBeLessThan(0.26);
   });
 });
