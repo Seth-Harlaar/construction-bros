@@ -143,6 +143,18 @@ const JUMP_SPEED = 5;
 const JUMP_COOLDOWN = 0.4;
 /** Must be back on the ground this long before jumping again, so holding jump doesn't bunny hop. */
 const JUMP_LAND_DELAY = 0.2;
+/**
+ * Dive: press jump again in mid-air (once per jump, with the feet at least DIVE_MIN_HEIGHT off the
+ * ground) to launch forward and belly-flop, then get back up after DIVE_RECOVER seconds on the ground.
+ */
+const DIVE_MIN_HEIGHT = 0.5;
+const DIVE_SPEED = 4;
+const DIVE_LIFT = 1.5;
+/** How far the body tips forward towards lying flat (radians). */
+const DIVE_TILT = 1.35;
+const DIVE_RECOVER = 0.6;
+/** The pelvis this close to the ground counts as having landed from a dive. */
+const DIVE_LANDED_HEIGHT = 0.35;
 /** The pelvis spring only works if ground is within this distance below it. */
 const GROUND_REACH = STAND_HEIGHT + 0.25;
 const HOVER_STIFFNESS = 120;
@@ -270,6 +282,13 @@ export class Ragdoll {
   private jumpCooldown = 0;
   /** Seconds on the ground since last landing. */
   private groundedFor = 0;
+  /** From launching a dive until getting back up after landing. */
+  diving = false;
+  /** Already dived during this jump. */
+  private diveUsed = false;
+  private diveLandedFor = 0;
+  /** Jump was held last tick, so a dive needs a fresh press. */
+  private jumpHeld = false;
   /** Whether an arm was climbing last tick (see control); stops crouching and allows climbing moves. */
   private climbingNow = false;
 
@@ -383,7 +402,8 @@ export class Ragdoll {
     }
     this.grounded = groundDistance <= GROUND_REACH;
     const v = pelvis.linvel();
-    if (this.grounded) {
+    // No ground spring while diving: the body belly-flops and lies there until it gets back up.
+    if (this.grounded && !this.diving) {
       const lift = this.totalMass * (GRAVITY + HOVER_STIFFNESS * (STAND_HEIGHT - crouch - groundDistance) - HOVER_DAMPING * v.y);
       const force = THREE.MathUtils.clamp(lift, 0, this.totalMass * GRAVITY * 3);
       pelvis.applyImpulse({ x: 0, y: force * dt, z: 0 }, true);
@@ -394,7 +414,7 @@ export class Ragdoll {
 
     // Walking: accelerate the pelvis towards the wished velocity.
     wish.multiplyScalar(climbing ? CLIMB_SPEED : input.run ? RUN_SPEED : WALK_SPEED);
-    const accel = this.grounded ? GROUND_ACCEL : climbing ? CLIMB_ACCEL : AIR_ACCEL;
+    const accel = this.diving ? 0 : this.grounded ? GROUND_ACCEL : climbing ? CLIMB_ACCEL : AIR_ACCEL;
     pelvis.applyImpulse(
       { x: (wish.x - v.x) * accel * this.totalMass * dt, y: 0, z: (wish.z - v.z) * accel * this.totalMass * dt },
       true,
@@ -403,7 +423,29 @@ export class Ragdoll {
 
     this.jumpCooldown = Math.max(0, this.jumpCooldown - dt);
     this.groundedFor = this.grounded ? this.groundedFor + dt : 0;
-    if (input.jump && this.grounded && this.jumpCooldown === 0 && this.groundedFor >= JUMP_LAND_DELAY) {
+    const jumpPressed = input.jump && !this.jumpHeld;
+    this.jumpHeld = input.jump;
+    if (this.grounded && !this.diving) this.diveUsed = false;
+
+    if (this.diving) {
+      // Lie on the ground for a moment after landing, then get back up.
+      if (groundDistance <= DIVE_LANDED_HEIGHT) this.diveLandedFor += dt;
+      if (this.diveLandedFor >= DIVE_RECOVER) this.diving = false;
+    } else if (jumpPressed && !this.grounded && !climbing && !this.diveUsed && this.highEnoughToDive(pelvisPos)) {
+      const ahead = new THREE.Vector3(-Math.sin(input.yaw), 0, -Math.cos(input.yaw));
+      for (const part of this.parts.values()) {
+        const lv = part.body.linvel();
+        part.body.setLinvel(
+          { x: lv.x + ahead.x * DIVE_SPEED, y: Math.max(lv.y, 0) + DIVE_LIFT, z: lv.z + ahead.z * DIVE_SPEED },
+          true,
+        );
+      }
+      this.diving = true;
+      this.diveUsed = true;
+      this.diveLandedFor = 0;
+    }
+
+    if (input.jump && this.grounded && !this.diving && this.jumpCooldown === 0 && this.groundedFor >= JUMP_LAND_DELAY) {
       for (const part of this.parts.values()) {
         const lv = part.body.linvel();
         part.body.setLinvel({ x: lv.x, y: Math.max(lv.y, 0) + JUMP_SPEED, z: lv.z }, true);
@@ -411,11 +453,18 @@ export class Ragdoll {
       this.jumpCooldown = JUMP_COOLDOWN;
     }
 
-    // Posture.
+    // Posture. Diving tips the whole body forward towards flat, head up looking ahead.
+    const flat = facing.clone().multiply(quatFromAxisAngle(X_AXIS, -DIVE_TILT));
     const bent = facing.clone().multiply(quatFromAxisAngle(X_AXIS, -bend));
-    steer(pelvis, facing, 14, 0.4);
-    steer(chest, bent, 14, 0.5);
-    steer(this.part("head").body, bent.clone().multiply(quatFromAxisAngle(X_AXIS, Math.max(input.pitch, -0.3) * 0.6)), 10, 0.3);
+    if (this.diving) {
+      steer(pelvis, flat, 8, 0.3);
+      steer(chest, flat, 8, 0.3);
+      steer(this.part("head").body, facing.clone().multiply(quatFromAxisAngle(X_AXIS, -DIVE_TILT + 0.7)), 8, 0.3);
+    } else {
+      steer(pelvis, facing, 14, 0.4);
+      steer(chest, bent, 14, 0.5);
+      steer(this.part("head").body, bent.clone().multiply(quatFromAxisAngle(X_AXIS, Math.max(input.pitch, -0.3) * 0.6)), 10, 0.3);
+    }
 
     // Legs: swing with distance travelled, knees bend when crouching. Aimed relative to the upright facing
     // direction, so they stay under the hips when the body bends over; muscles push back on the pelvis, so
@@ -435,6 +484,12 @@ export class Ragdoll {
       const kneeBend = Math.acos(THREE.MathUtils.clamp(hipHeight / LEG_LENGTH, 0, 1));
       const hip = s + kneeBend;
       const thighBody = this.part(thigh).body;
+      if (this.diving) {
+        // Legs stretched out straight behind.
+        flex(thighBody, pelvis, flat, 20, 0.8);
+        flex(this.part(shin).body, thighBody, flat, 20, 0.8);
+        continue;
+      }
       flex(thighBody, pelvis, facing.clone().multiply(quatFromAxisAngle(X_AXIS, hip)), 20, 0.8);
       flex(this.part(shin).body, thighBody, facing.clone().multiply(quatFromAxisAngle(X_AXIS, s - knee - kneeBend)), 20, 0.8);
     }
@@ -514,6 +569,21 @@ export class Ragdoll {
       hand.forearm.applyImpulseAtPoint(force, tip, true);
       chest.applyImpulseAtPoint(force.negate(), shoulder, true);
     }
+  }
+
+  /** Whether the feet are at least DIVE_MIN_HEIGHT above whatever is below. */
+  private highEnoughToDive(pelvisPos: THREE.Vector3): boolean {
+    const below = this.world.castRay(
+      new RAPIER.Ray(pelvisPos, DOWN),
+      STAND_HEIGHT + DIVE_MIN_HEIGHT,
+      true,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      (c) => !this.owns(c),
+    );
+    return !below;
   }
 
   /** Hauling up on something solid (terrain, or a snapped or locked piece) by looking down. */

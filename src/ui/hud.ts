@@ -39,7 +39,7 @@ export class Hud {
 
     const help = el("div", "hud-help", root);
     help.innerHTML = [
-      "<b>WASD</b> move · <b>Shift</b> run · <b>Space</b> jump · look down to bend over",
+      "<b>WASD</b> move · <b>Shift</b> run · <b>Space</b> jump, again in mid-air to dive · look down to bend over",
       "<b>Hold left / right click</b> reach with that hand and grab what it touches",
       "<b>Hold E</b> lock a placed piece · again on a locked piece to pry it loose",
     ].join("<br>");

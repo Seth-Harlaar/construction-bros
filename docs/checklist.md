@@ -17,6 +17,7 @@ Progress tracker, grouped by area. Checked items are done and committed. Design 
 - [x] Balance: stays upright, faces where the camera looks, wobbles when pushed
 - [x] Walking and running driven by forces, with a small quick leg shuffle (legs hang still in the air)
 - [x] Jumping, with a short wait on the ground before the next jump
+- [x] Dive: jump again in mid-air (min 0.5 m up, once per jump) to belly-flop forward, then get back up
 - [x] Bending over when looking down, standing back up when looking up
 - [x] Simple shape-people visuals with a colour per player
 - [x] Short, round body with long arms; rendered as one smooth blob (marching cubes)

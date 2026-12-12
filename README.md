@@ -18,6 +18,7 @@ Click the game to capture the mouse; Esc releases it.
 | Action | Input |
 |--------|-------|
 | Move / run / jump | WASD / Shift / Space |
+| Dive | Space again while in the air (at least 0.5 m up) |
 | Bend over / stand up | Look down / up |
 | Reach and grab with left / right hand | Hold left / right mouse |
 | Lock a snapped piece | Hold E (5 s) |
