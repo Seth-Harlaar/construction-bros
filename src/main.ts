@@ -2,7 +2,7 @@ import RAPIER from "@dimforge/rapier3d-compat";
 import * as THREE from "three";
 import { DT, Sim } from "./game/sim";
 import { sandbox } from "./levels";
-import { loadCharacterModel } from "./render/character";
+import { loadCharacterModel, randomCharacterModel } from "./render/character";
 import { GameView } from "./render/view";
 import { Controls } from "./ui/controls";
 import { Hud } from "./ui/hud";
@@ -18,7 +18,8 @@ const view = new GameView(document.getElementById("app")!, sim, LOCAL_ID);
 const controls = new Controls(view.renderer.domElement);
 const hud = new Hud(sim, LOCAL_ID, () => controls.locked);
 
-loadCharacterModel()
+// A different character each time the game starts.
+loadCharacterModel(randomCharacterModel())
   .then((gltf) => view.setCharacterModel(gltf))
   .catch((err) => console.error("Character model failed to load; keeping blobs.", err));
 

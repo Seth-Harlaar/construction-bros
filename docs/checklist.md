@@ -20,7 +20,7 @@ Progress tracker, grouped by area. Checked items are done and committed. Design 
 - [x] Bending over when looking down, standing back up when looking up
 - [x] Simple shape-people visuals with a colour per player
 - [x] Short, round body with long arms; rendered as one smooth blob (marching cubes)
-- [x] Rigged character models posed by the ragdoll (Worker_Male for now; blob shows while loading)
+- [x] Rigged character models posed by the ragdoll (random one of 52 each time the game starts; blob shows while loading)
 - [ ] Pick a character per player (52 models available)
 - [ ] Use the models' animation clips for emotes / victory poses
 - [x] Camera follows the ragdoll smoothly, and never goes underground when looking up

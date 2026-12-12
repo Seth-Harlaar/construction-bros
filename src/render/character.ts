@@ -10,8 +10,66 @@ import type { PartName, Ragdoll } from "../physics/ragdoll";
  * animation clips aren't used for movement (they'd fight the physics).
  */
 
-/** Which model players use for now. Any file in public/models/characters works. */
-export const CHARACTER_MODEL = "Worker_Male";
+/** Every model in public/models/characters (a test checks this matches the folder). */
+export const CHARACTER_MODELS = [
+  "BaseCharacter",
+  "BlueSoldier_Female",
+  "BlueSoldier_Male",
+  "Casual2_Female",
+  "Casual2_Male",
+  "Casual3_Female",
+  "Casual3_Male",
+  "Casual_Bald",
+  "Casual_Female",
+  "Casual_Male",
+  "Chef_Female",
+  "Chef_Hat",
+  "Chef_Male",
+  "Cow",
+  "Cowboy_Female",
+  "Cowboy_Hair",
+  "Cowboy_Male",
+  "Doctor_Female_Old",
+  "Doctor_Female_Young",
+  "Doctor_Male_Old",
+  "Doctor_Male_Young",
+  "Elf",
+  "Goblin_Female",
+  "Goblin_Male",
+  "Kimono_Female",
+  "Kimono_Male",
+  "Knight_Golden_Female",
+  "Knight_Golden_Male",
+  "Knight_Male",
+  "Ninja_Female",
+  "Ninja_Male",
+  "Ninja_Male_Hair",
+  "Ninja_Sand",
+  "Ninja_Sand_Female",
+  "OldClassy_Female",
+  "OldClassy_Male",
+  "Pirate_Female",
+  "Pirate_Male",
+  "Pug",
+  "Soldier_Female",
+  "Soldier_Male",
+  "Suit_Female",
+  "Suit_Male",
+  "VikingHelmet",
+  "Viking_Female",
+  "Viking_Male",
+  "Witch",
+  "Wizard",
+  "Worker_Female",
+  "Worker_Male",
+  "Zombie_Female",
+  "Zombie_Male",
+] as const;
+
+/** A random character for this game. */
+export function randomCharacterModel(): string {
+  return CHARACTER_MODELS[Math.floor(Math.random() * CHARACTER_MODELS.length)];
+}
 
 /** Bone driven by each ragdoll part. Names are as three.js loads them (dots removed). */
 const BONE_FOR_PART: Record<PartName, string> = {
@@ -55,7 +113,7 @@ const LIMB_AXIS = new THREE.Vector3(0, -1, 0);
 /** The models face +Z; players face -Z. */
 const FLIP = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
 
-export async function loadCharacterModel(name = CHARACTER_MODEL): Promise<GLTF> {
+export async function loadCharacterModel(name: string): Promise<GLTF> {
   return new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}models/characters/${name}.glb`);
 }
 
