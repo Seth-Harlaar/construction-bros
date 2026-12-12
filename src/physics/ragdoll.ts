@@ -133,6 +133,11 @@ const ARM_BLEND = 0.3;
 const ARM_MASS = 5;
 /** Muscle stiffness of an arm that's just hanging (gain, blend): firm enough not to flop about when walking. */
 const HANG_GAIN = 8;
+/**
+ * Most torque (N·m) the muscles that aim an arm can apply. Without a cap they could hold a load up through
+ * the elbow hinge and bypass HAND_STRENGTH, so weight classes wouldn't mean anything.
+ */
+const ARM_AIM_TORQUE = 25;
 const HANG_BLEND = 0.25;
 
 const WALK_SPEED = 1.75;
@@ -145,18 +150,19 @@ const JUMP_COOLDOWN = 0.4;
 const JUMP_LAND_DELAY = 0.2;
 /**
  * Dive: press jump again in mid-air (once per jump, with the feet at least DIVE_MIN_HEIGHT off the
- * ground) to launch forward and belly-flop, lie there for DIVE_DOWN seconds, then get back up.
+ * ground) to launch forward and belly-flop, then get straight back up (gradually, see BALANCE_RECOVER).
  */
 const DIVE_MIN_HEIGHT = 0.5;
 const DIVE_SPEED = 2;
 /** A dive never sends the body forward faster than this (m/s), however fast the player was going. */
 const DIVE_MAX_SPEED = 2.8;
 const DIVE_LIFT = 1;
-/** Share of horizontal speed lost each tick while lying on the ground after a dive, so it doesn't slide far. */
+/** Share of horizontal speed lost each tick while sprawled on the ground after a dive, so it doesn't slide far. */
 const DOWN_FRICTION = 0.15;
+/** Below this balance, a body on the ground counts as sprawled (just landed a dive). */
+const SPRAWLED_BALANCE = 0.3;
 /** How far the body tips forward towards lying flat (radians). */
 const DIVE_TILT = 1.35;
-const DIVE_DOWN = 1;
 /**
  * Balance (0 to 1) scales how hard the body rights itself and holds itself up. It drops after a dive or a
  * climb and comes back over this many seconds, so the player gets up gradually instead of snapping upright.
@@ -168,6 +174,8 @@ const CLIMB_BALANCE = 0.35;
 const JUMP_BALANCE = 0.8;
 /** The pelvis this close to the ground counts as having landed from a dive. */
 const DIVE_LANDED_HEIGHT = 0.35;
+/** Arms stretch out ahead (in the body's frame) while diving. */
+const DIVE_ARMS = new THREE.Vector3(0, -0.15, -1).normalize();
 /** The pelvis spring only works if ground is within this distance below it. */
 const GROUND_REACH = STAND_HEIGHT + 0.25;
 const HOVER_STIFFNESS = 120;
@@ -272,16 +280,100 @@ function steer(body: RAPIER.RigidBody, target: THREE.Quaternion, gain: number, b
  * Muscle: turn a limb towards a target orientation with a torque, pushing its parent the other way.
  * Unlike steer, this can't move the body as a whole, so limbs can't twist the pelvis or chest around.
  */
-function flex(limb: RAPIER.RigidBody, parent: RAPIER.RigidBody, target: THREE.Quaternion, gain: number, blend: number): void {
+/**
+ * How far the ball joints (spine, neck, hips) may bend, relative to the parent part (radians). Pitch is
+ * about the parent's left-right axis: for limbs hanging down, positive swings forward; for the spine and
+ * neck, positive tips backward. Roll is sideways and twist is about the part's own length. Ball joints
+ * have no built-in limits, so these are enforced each tick by muscles pushing anything past a limit back.
+ * Knees are real hinges instead (see HINGES).
+ */
+interface JointLimit {
+  parent: PartName;
+  pitch: [min: number, max: number];
+  roll: number;
+  twist: number;
+  /** Most torque (N·m) holding the joint inside its limits while that hand holds something; unlimited if not set. */
+  maxTorqueHolding?: number;
+}
+
+// Shoulders are left free: an arm raised overhead has no well-defined twist, and a limit there fights the
+// arm instead of helping.
+const JOINT_LIMITS: Partial<Record<PartName, JointLimit>> = {
+  chest: { parent: "pelvis", pitch: [-1.45, 0.45], roll: 0.5, twist: 0.6 },
+  head: { parent: "chest", pitch: [-0.9, 0.7], roll: 0.5, twist: 1.1 },
+  thighL: { parent: "pelvis", pitch: [-0.6, 1.9], roll: 0.6, twist: 0.6 },
+  thighR: { parent: "pelvis", pitch: [-0.6, 1.9], roll: 0.6, twist: 0.6 },
+  // Elbows only fold forward. They stay ball joints, and while the hand is holding something the limit's
+  // torque is capped: a stiffer elbow let the arms hold far more than HAND_STRENGTH, so heavy pieces got
+  // light. Under too much load they give.
+  forearmL: { parent: "upperArmL", pitch: [-0.1, 2.6], roll: Math.PI, twist: Math.PI, maxTorqueHolding: 25 },
+  forearmR: { parent: "upperArmR", pitch: [-0.1, 2.6], roll: Math.PI, twist: Math.PI, maxTorqueHolding: 25 },
+};
+const LIMIT_GAIN = 40;
+const LIMIT_BLEND = 1;
+
+/**
+ * Knees are hinges about the left-right axis with hard limits, so they physically can't bend the wrong way
+ * (only fold back) or sideways. Same sign as JOINT_LIMITS pitch.
+ */
+const HINGES: Partial<Record<PartName, [min: number, max: number]>> = {
+  shinL: [-2.5, 0.1],
+  shinR: [-2.5, 0.1],
+};
+/** Knees never bend further than this to keep the feet on the ground (radians each way at hip and knee). */
+const KNEE_BEND_MAX = 1.1;
+
+export interface JointAngles {
+  pitch: number;
+  roll: number;
+  twist: number;
+}
+
+/** Split a child's rotation relative to its parent into pitch, roll (swing) and twist about the child's length. */
+export function jointAngles(parent: THREE.Quaternion, child: THREE.Quaternion): JointAngles {
+  const rel = parent.clone().invert().multiply(child);
+  if (rel.w < 0) rel.set(-rel.x, -rel.y, -rel.z, -rel.w);
+  // Twist: the part of the rotation about local Y. Swing: what's left.
+  const twistLength = Math.hypot(rel.y, rel.w);
+  const twistQ = twistLength < 1e-6 ? new THREE.Quaternion() : new THREE.Quaternion(0, rel.y / twistLength, 0, rel.w / twistLength);
+  const swing = rel.clone().multiply(twistQ.clone().invert());
+  const twist = 2 * Math.atan2(twistQ.y, twistQ.w);
+  const swingW = THREE.MathUtils.clamp(swing.w, -1, 1);
+  const swingAngle = 2 * Math.acos(Math.abs(swingW));
+  const s = Math.sqrt(Math.max(0, 1 - swingW * swingW));
+  const sign = swingW < 0 ? -1 : 1;
+  const pitch = s < 1e-6 ? 0 : ((sign * swing.x) / s) * swingAngle;
+  const roll = s < 1e-6 ? 0 : ((sign * swing.z) / s) * swingAngle;
+  return { pitch, roll, twist: Math.atan2(Math.sin(twist), Math.cos(twist)) };
+}
+
+/** The child rotation for these angles relative to the parent: the inverse of jointAngles. */
+function fromJointAngles(parent: THREE.Quaternion, { pitch, roll, twist }: JointAngles): THREE.Quaternion {
+  const swingVector = new THREE.Vector3(pitch, 0, roll);
+  const swingAngle = swingVector.length();
+  const swing = swingAngle < 1e-9 ? new THREE.Quaternion() : new THREE.Quaternion().setFromAxisAngle(swingVector.normalize(), swingAngle);
+  const twistQ = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), twist);
+  return parent.clone().multiply(swing).multiply(twistQ);
+}
+
+function flex(
+  limb: RAPIER.RigidBody,
+  parent: RAPIER.RigidBody,
+  target: THREE.Quaternion,
+  gain: number,
+  blend: number,
+  maxImpulse = Infinity,
+): void {
   const delta = steerDelta(limb, target, gain, blend);
   const I = limb.effectiveAngularInertia();
-  const torque = {
-    x: I.m11 * delta.x + I.m12 * delta.y + I.m13 * delta.z,
-    y: I.m12 * delta.x + I.m22 * delta.y + I.m23 * delta.z,
-    z: I.m13 * delta.x + I.m23 * delta.y + I.m33 * delta.z,
-  };
+  const torque = new THREE.Vector3(
+    I.m11 * delta.x + I.m12 * delta.y + I.m13 * delta.z,
+    I.m12 * delta.x + I.m22 * delta.y + I.m23 * delta.z,
+    I.m13 * delta.x + I.m23 * delta.y + I.m33 * delta.z,
+  );
+  if (torque.length() > maxImpulse) torque.setLength(maxImpulse);
   limb.applyTorqueImpulse(torque, true);
-  parent.applyTorqueImpulse({ x: -torque.x, y: -torque.y, z: -torque.z }, true);
+  parent.applyTorqueImpulse(torque.negate(), true);
 }
 
 export class Ragdoll {
@@ -301,8 +393,6 @@ export class Ragdoll {
   private diveUsed = false;
   /** 0 (limp) to 1 (fully upright); see BALANCE_RECOVER. */
   balance = 1;
-  /** Seconds left lying limp with no balance at all. */
-  private downTime = 0;
   /** Jump was held last tick, so a dive needs a fresh press. */
   private jumpHeld = false;
   /** Whether an arm was climbing last tick (see control); stops crouching and allows climbing moves. */
@@ -351,8 +441,11 @@ export class Ragdoll {
       const anchor = new THREE.Vector3(...at);
       const a1 = anchor.clone().sub(new THREE.Vector3(...PARTS[parentName].offset));
       const a2 = anchor.clone().sub(new THREE.Vector3(...PARTS[childName].offset));
-      const joint = world.createImpulseJoint(RAPIER.JointData.spherical(a1, a2), parent.body, child.body, true);
+      const hinge = HINGES[childName];
+      const data = hinge ? RAPIER.JointData.revolute(a1, a2, X_AXIS) : RAPIER.JointData.spherical(a1, a2);
+      const joint = world.createImpulseJoint(data, parent.body, child.body, true);
       joint.setContactsEnabled(false);
+      if (hinge) (joint as RAPIER.RevoluteImpulseJoint).setLimits(hinge[0], hinge[1]);
     }
 
     this.hands = {
@@ -393,7 +486,8 @@ export class Ragdoll {
     // Looking down while holding on to something solid is pulling yourself up, not crouching.
     const climbing = this.climbingNow;
     const crouch = climbing ? 0 : lookDown * MAX_CROUCH;
-    const bend = lookDown * MAX_BEND;
+    // Less bending while climbing: the hips swing back as the legs hang, and the spine would fold double.
+    const bend = lookDown * MAX_BEND * (climbing ? 0.5 : 1);
     const facing = quatFromAxisAngle(UP, input.yaw);
 
     // Where the player wants to move.
@@ -418,16 +512,13 @@ export class Ragdoll {
     }
     this.grounded = groundDistance <= GROUND_REACH;
     const v = pelvis.linvel();
-    if (this.downTime > 0) {
-      this.downTime -= dt;
-      // Lying on the floor: scrub off sliding speed.
+    this.balance = Math.min(1, this.balance + dt / BALANCE_RECOVER);
+    if (this.grounded && this.balance < SPRAWLED_BALANCE) {
+      // Sprawled on the floor after a dive: scrub off sliding speed.
       for (const part of this.parts.values()) {
         const lv = part.body.linvel();
         part.body.setLinvel({ x: lv.x * (1 - DOWN_FRICTION), y: lv.y, z: lv.z * (1 - DOWN_FRICTION) }, true);
       }
-      this.balance = 0;
-    } else {
-      this.balance = Math.min(1, this.balance + dt / BALANCE_RECOVER);
     }
 
     // No ground spring while diving or lying down; it comes back with balance, so the player gets up slowly.
@@ -442,8 +533,8 @@ export class Ragdoll {
 
     // Walking: accelerate the pelvis towards the wished velocity.
     wish.multiplyScalar(climbing ? CLIMB_SPEED : input.run ? RUN_SPEED : WALK_SPEED);
-    // No walking while diving or lying down; it comes back as the player gets up.
-    const control = this.diving || this.downTime > 0 ? 0 : Math.max(0.25, this.balance);
+    // No steering mid-dive; walking comes back gradually as the player gets up.
+    const control = this.diving ? 0 : Math.max(0.25, this.balance);
     const accel = control * (this.grounded ? GROUND_ACCEL : climbing ? CLIMB_ACCEL : AIR_ACCEL);
     pelvis.applyImpulse(
       { x: (wish.x - v.x) * accel * this.totalMass * dt, y: 0, z: (wish.z - v.z) * accel * this.totalMass * dt },
@@ -458,10 +549,9 @@ export class Ragdoll {
     if (this.grounded && !this.diving) this.diveUsed = false;
 
     if (this.diving) {
-      // Landed: lie there for a moment, then get back up.
+      // Landed: start getting straight back up.
       if (groundDistance <= DIVE_LANDED_HEIGHT) {
         this.diving = false;
-        this.downTime = DIVE_DOWN;
         this.balance = 0;
       }
     } else if (jumpPressed && !this.grounded && !climbing && !this.diveUsed && this.highEnoughToDive(pelvisPos)) {
@@ -491,7 +581,7 @@ export class Ragdoll {
     if (this.diving) {
       steer(pelvis, flat, 8, 0.3);
       steer(chest, flat, 8, 0.3);
-      steer(this.part("head").body, facing.clone().multiply(quatFromAxisAngle(X_AXIS, -DIVE_TILT + 0.7)), 8, 0.3);
+      steer(this.part("head").body, facing.clone().multiply(quatFromAxisAngle(X_AXIS, -DIVE_TILT + 0.45)), 8, 0.3);
     } else {
       // Scaled by balance, so getting up after a dive or a climb takes a moment.
       const b = this.balance;
@@ -515,7 +605,7 @@ export class Ragdoll {
       // Knees bend just enough to keep the feet on the ground: thigh tipped forward and shin back by the
       // same angle. Uses how high the hips actually are when standing on something.
       const hipHeight = this.grounded ? groundDistance - HIP_BELOW_PELVIS : LEG_LENGTH - crouch;
-      const kneeBend = Math.acos(THREE.MathUtils.clamp(hipHeight / LEG_LENGTH, 0, 1));
+      const kneeBend = Math.min(KNEE_BEND_MAX, Math.acos(THREE.MathUtils.clamp(hipHeight / LEG_LENGTH, 0, 1)));
       const hip = s + kneeBend;
       const thighBody = this.part(thigh).body;
       if (this.diving) {
@@ -531,6 +621,7 @@ export class Ragdoll {
     // Arms.
     const aim = lookDirection(input.yaw, input.pitch);
     const chestQuat = bodyQuat(chest);
+    const diveArms = facing.clone().multiply(new THREE.Quaternion().setFromUnitVectors(DOWN, DIVE_ARMS));
     const wasClimbing = this.climbingNow;
     this.climbingNow = false;
     for (const hand of Object.values(this.hands)) {
@@ -542,9 +633,10 @@ export class Ragdoll {
       hand.force.set(0, 0, 0);
       hand.target = null;
       if (!hand.reaching) {
-        // Hang loose.
-        flex(upper, chest, facing, HANG_GAIN, HANG_BLEND);
-        flex(hand.forearm, upper, facing, HANG_GAIN, HANG_BLEND);
+        // Hang loose, or stretch out ahead while diving so the body doesn't land on its own arms.
+        const rest = this.diving ? diveArms : facing;
+        flex(upper, chest, rest, HANG_GAIN, HANG_BLEND, ARM_AIM_TORQUE * dt);
+        flex(hand.forearm, upper, rest, HANG_GAIN, HANG_BLEND, ARM_AIM_TORQUE * dt);
         continue;
       }
 
@@ -554,8 +646,8 @@ export class Ragdoll {
       // hand just holds on: grabbing a wall shouldn't float anyone up it.
       const climbingHand = !!hand.hold?.climbing && lookDown > 0;
       if (hand.hold?.climbing && !climbingHand) {
-        flex(upper, chest, facing, HANG_GAIN, HANG_BLEND);
-        flex(hand.forearm, upper, facing, HANG_GAIN, HANG_BLEND);
+        flex(upper, chest, facing, HANG_GAIN, HANG_BLEND, ARM_AIM_TORQUE * dt);
+        flex(hand.forearm, upper, facing, HANG_GAIN, HANG_BLEND, ARM_AIM_TORQUE * dt);
         hand.target = tip;
         continue;
       }
@@ -581,10 +673,12 @@ export class Ragdoll {
       }
       const target = shoulder.clone().addScaledVector(toward, reach);
       hand.target = target.clone();
-      const pointing = new THREE.Quaternion().setFromUnitVectors(DOWN, toward);
+      // Build the arm rotation in the body's frame, so pointing an arm doesn't twist it relative to the chest.
+      const localToward = toward.clone().applyQuaternion(facing.clone().invert());
+      const pointing = facing.clone().multiply(new THREE.Quaternion().setFromUnitVectors(DOWN, localToward));
       const stiffness = climbingHand ? 0.5 * lookDown : 0.3;
-      flex(upper, chest, pointing, 14, stiffness);
-      flex(hand.forearm, upper, pointing, 14, stiffness);
+      flex(upper, chest, pointing, 14, stiffness, ARM_AIM_TORQUE * dt);
+      flex(hand.forearm, upper, pointing, 14, stiffness, ARM_AIM_TORQUE * dt);
 
       // Pull the hand towards the target, and the chest the opposite way.
       const fv = hand.forearm.linvel();
@@ -604,8 +698,29 @@ export class Ragdoll {
       hand.forearm.applyImpulseAtPoint(force, tip, true);
       chest.applyImpulseAtPoint(force.negate(), shoulder, true);
     }
+    this.enforceJointLimits(dt);
+
     // Just finished hauling up onto something: stay hunched over for a moment rather than snapping upright.
     if (wasClimbing && !this.climbingNow) this.balance = Math.min(this.balance, CLIMB_BALANCE);
+  }
+
+  /** Push any joint bent past its limit back inside it (see JOINT_LIMITS). */
+  private enforceJointLimits(dt: number): void {
+    for (const [name, limit] of Object.entries(JOINT_LIMITS) as [PartName, JointLimit][]) {
+      const child = this.part(name).body;
+      const parent = this.part(limit.parent).body;
+      const parentQuat = bodyQuat(parent);
+      const angles = jointAngles(parentQuat, bodyQuat(child));
+      const clamped = {
+        pitch: THREE.MathUtils.clamp(angles.pitch, limit.pitch[0], limit.pitch[1]),
+        roll: THREE.MathUtils.clamp(angles.roll, -limit.roll, limit.roll),
+        twist: THREE.MathUtils.clamp(angles.twist, -limit.twist, limit.twist),
+      };
+      if (clamped.pitch === angles.pitch && clamped.roll === angles.roll && clamped.twist === angles.twist) continue;
+      const holding = Object.values(this.hands).some((hand) => hand.forearm === child && hand.hold);
+      const maxTorque = holding ? (limit.maxTorqueHolding ?? Infinity) : Infinity;
+      flex(child, parent, fromJointAngles(parentQuat, clamped), LIMIT_GAIN, LIMIT_BLEND, maxTorque * dt);
+    }
   }
 
   /** Whether the feet are at least DIVE_MIN_HEIGHT above whatever is below. */

@@ -9,8 +9,10 @@ beforeAll(async () => {
   await RAPIER.init();
 });
 
-/** Bar centre height that counts as carried clear of the ground (it rests at 0.15; too heavy stays below 0.26). */
-const LIFTED = 0.3;
+/** The bar's lowest point counts as carried clear of the ground above this (m)... */
+const CLEAR = 0.08;
+/** ...and as still resting or dragging below this. */
+const RESTING = 0.04;
 
 function run(sim: Sim, seconds: number): void {
   for (let i = 0; i < Math.round(seconds * TICK_RATE); i++) sim.step();
@@ -51,9 +53,21 @@ function bendAndGrab(weight: WeightClass, carriers: number): { sim: Sim; players
   return { sim, players };
 }
 
+/** Lowest point of the bar: its lower end, accounting for tilt. */
+function barBottom(sim: Sim): number {
+  const bar = sim.pieces.get("bar")!;
+  const r = bar.body.rotation();
+  const q = new THREE.Quaternion(r.x, r.y, r.z, r.w);
+  let lowest = Infinity;
+  for (const x of [-1.3, 1.3]) for (const y of [-0.15, 0.15]) for (const z of [-0.15, 0.15]) {
+    lowest = Math.min(lowest, new THREE.Vector3(x, y, z).applyQuaternion(q).add(bar.position()).y);
+  }
+  return lowest;
+}
+
 /**
- * Average height of the bar once the carriers have stood up holding it. Wobbling carriers make it bob,
- * so it's averaged over two seconds rather than read at one moment.
+ * How far the bar's lowest point is off the ground once the carriers have stood up holding it, averaged
+ * over two seconds since wobbling carriers make it bob.
  */
 function liftHeight(weight: WeightClass, carriers: number): number {
   const { sim, players } = bendAndGrab(weight, carriers);
@@ -64,7 +78,7 @@ function liftHeight(weight: WeightClass, carriers: number): number {
   const ticks = 2 * TICK_RATE;
   for (let i = 0; i < ticks; i++) {
     sim.step();
-    total += sim.pieces.get("bar")!.position().y;
+    total += barBottom(sim);
   }
   return total / ticks;
 }
@@ -81,17 +95,17 @@ describe("carrying with hands", () => {
   });
 
   it("one player can lift a light piece", () => {
-    expect(liftHeight("light", 1)).toBeGreaterThan(LIFTED);
+    expect(liftHeight("light", 1)).toBeGreaterThan(CLEAR);
   });
 
   it("a medium piece needs two players", () => {
-    expect(liftHeight("medium", 1)).toBeLessThan(0.26);
-    expect(liftHeight("medium", 2)).toBeGreaterThan(LIFTED);
+    expect(liftHeight("medium", 1)).toBeLessThan(RESTING);
+    expect(liftHeight("medium", 2)).toBeGreaterThan(CLEAR);
   });
 
   it("a heavy piece needs three players", () => {
-    expect(liftHeight("heavy", 2)).toBeLessThan(0.26);
-    expect(liftHeight("heavy", 3)).toBeGreaterThan(LIFTED);
+    expect(liftHeight("heavy", 2)).toBeLessThan(RESTING);
+    expect(liftHeight("heavy", 3)).toBeGreaterThan(CLEAR);
   });
 
   it("lets go when the buttons are released", () => {
