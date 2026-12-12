@@ -37,6 +37,12 @@ const reach = (extra: Partial<PlayerInput> = {}): PlayerInput => ({
   ...extra,
 });
 
+/** Angle (radians) between the chest's up axis and world up. */
+function chestTilt(player: SimPlayer): number {
+  const r = player.ragdoll.part("chest").body.rotation();
+  return new THREE.Vector3(0, 1, 0).applyQuaternion(new THREE.Quaternion(r.x, r.y, r.z, r.w)).angleTo(new THREE.Vector3(0, 1, 0));
+}
+
 /** Standing on top of a block of this height, some way past its edge (allowing for a crouch). */
 function onTop(player: SimPlayer, height: number): boolean {
   const feet = player.ragdoll.feet();
@@ -54,6 +60,23 @@ describe("climbing", () => {
       expect(onTop(player, height)).toBe(true);
     });
   }
+
+  it("stays hunched for a moment after climbing up, then straightens", () => {
+    const { sim, player } = ledge(1);
+    sim.setInput("p", reach({ pitch: 1.1, moveZ: 1 }));
+    run(sim, 1.5);
+    sim.setInput("p", reach({ pitch: -1, moveZ: 1 }));
+    run(sim, 4);
+    expect(onTop(player, 1)).toBe(true);
+    // Let go and look ahead.
+    sim.setInput("p", { ...emptyInput() });
+    run(sim, 0.2);
+    expect(player.ragdoll.balance).toBeLessThan(0.7);
+    const hunched = chestTilt(player);
+    run(sim, 1.5);
+    expect(player.ragdoll.balance).toBe(1);
+    expect(chestTilt(player)).toBeLessThan(Math.min(0.3, hunched));
+  });
 
   it("needs a jump to get onto a 2 m wall", () => {
     // Without jumping, the hands catch the face below the top and the player just hangs.

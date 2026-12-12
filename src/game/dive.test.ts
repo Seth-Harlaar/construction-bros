@@ -42,7 +42,7 @@ function press(sim: Sim): void {
 }
 
 describe("diving", () => {
-  it("launches forward from mid-air, tips the body flat, then gets back up", () => {
+  it("launches forward from mid-air, tips the body flat, lies there a moment, then gets back up", () => {
     const { sim, player, start } = jumpTo(0.7);
     press(sim);
     expect(player.ragdoll.diving).toBe(true);
@@ -57,7 +57,11 @@ describe("diving", () => {
     // Yaw 0 faces -Z: the dive carried the player well forward.
     expect(player.ragdoll.feet().z).toBeLessThan(start.z - 1.5);
 
-    run(sim, 1.5);
+    // Lies on the floor for a moment...
+    run(sim, 0.6);
+    expect(tilt(player)).toBeGreaterThan(0.8);
+    // ...then gets back up.
+    run(sim, 2);
     expect(player.ragdoll.grounded).toBe(true);
     expect(tilt(player)).toBeLessThan(0.3);
   });
