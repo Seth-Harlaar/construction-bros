@@ -40,7 +40,7 @@ describe("ragdoll player", () => {
     run(sim, 1);
     // Yaw 0 faces -Z.
     sim.setInput("p", { ...emptyInput(), moveZ: 1 });
-    run(sim, 2);
+    run(sim, 4);
     const feet = player.ragdoll.feet();
     expect(feet.z).toBeLessThan(-5);
     expect(Math.abs(feet.x)).toBeLessThan(0.3);

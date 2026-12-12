@@ -65,7 +65,7 @@ describe("carrying with hands", () => {
     const { sim, players } = bendAndGrab("light", 1);
     const [player] = players;
     sim.setInput(player.id, { ...emptyInput(), pitch: 0, grabLeft: true, grabRight: true, moveZ: 1 });
-    run(sim, 2);
+    run(sim, 4);
     expect(sim.heldBy(player).map((p) => p.id)).toEqual(["bar"]);
     expect(sim.carriers().get(sim.pieces.get("bar")!)).toBe(2);
     expect(sim.pieces.get("bar")!.position().z).toBeLessThan(-3);

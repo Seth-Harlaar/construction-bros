@@ -50,7 +50,7 @@ describe("climbing", () => {
       sim.setInput("p", reach({ pitch: 1.1, moveZ: 1 }));
       run(sim, 1.5);
       sim.setInput("p", reach({ pitch: -1, moveZ: 1 }));
-      run(sim, 2.5);
+      run(sim, 4);
       expect(onTop(player, height)).toBe(true);
     });
   }
@@ -75,7 +75,7 @@ describe("climbing", () => {
       sim.step();
     }
     sim.setInput("p", reach({ pitch: -1, moveZ: 1 }));
-    run(sim, 2.5);
+    run(sim, 4);
     expect(onTop(player, 2)).toBe(true);
   });
 
@@ -149,13 +149,13 @@ describe("sandbox terrain", () => {
   }
 
   it("walks up the stairs onto the platform", () => {
-    const feet = walk(new THREE.Vector3(-11, 0, 0), 2.5);
+    const feet = walk(new THREE.Vector3(-11, 0, 0), 5);
     expect(feet.z).toBeLessThan(-6.2);
     expect(feet.y).toBeGreaterThan(0.85);
   });
 
   it("walks up the ramp onto the platform", () => {
-    const feet = walk(new THREE.Vector3(-8, 0, 0.5), 2.5);
+    const feet = walk(new THREE.Vector3(-8, 0, 0.5), 5);
     expect(feet.z).toBeLessThan(-6.2);
     expect(feet.y).toBeGreaterThan(0.85);
   });

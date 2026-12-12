@@ -93,6 +93,8 @@ export const HAND_STRENGTH = 400;
 export const CLIMB_STRENGTH = 900;
 /** Movement push while hanging off something, so players can get over the top. */
 const CLIMB_ACCEL = 8;
+/** Speed the body pushes towards while climbing, independent of walking speed so slow walking doesn't make climbing harder. */
+const CLIMB_SPEED = 3.5;
 /**
  * A climbing arm is a stiff lever pointing where the player looks: look up to hang, look down to lever the
  * body up over the hand. Looking down it pushes past arm's length (up to this far), so the hips come up
@@ -115,8 +117,8 @@ const GRAB_SETTLED_SPEED = 0.8;
 const ARM_STIFFNESS = 2500;
 const ARM_DAMPING = 150;
 
-const WALK_SPEED = 3.5;
-const RUN_SPEED = 6;
+const WALK_SPEED = 1.75;
+const RUN_SPEED = 3;
 const GROUND_ACCEL = 12;
 const AIR_ACCEL = 2;
 const JUMP_SPEED = 5;
@@ -365,7 +367,7 @@ export class Ragdoll {
     }
 
     // Walking: accelerate the pelvis towards the wished velocity.
-    wish.multiplyScalar(input.run ? RUN_SPEED : WALK_SPEED);
+    wish.multiplyScalar(climbing ? CLIMB_SPEED : input.run ? RUN_SPEED : WALK_SPEED);
     const accel = this.grounded ? GROUND_ACCEL : climbing ? CLIMB_ACCEL : AIR_ACCEL;
     pelvis.applyImpulse(
       { x: (wish.x - v.x) * accel * this.totalMass * dt, y: 0, z: (wish.z - v.z) * accel * this.totalMass * dt },
