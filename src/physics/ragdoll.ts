@@ -154,7 +154,12 @@ const LEG_LENGTH = 0.5;
 /** Hip joints sit this far below the pelvis centre. */
 const HIP_BELOW_PELVIS = 0.05;
 const MAX_BEND = 1.2;
-const STRIDE_PER_METRE = 5;
+/** Legs shuffle: short, quick steps with the feet barely leaving the ground. */
+const STRIDE_PER_METRE = 9;
+/** How far (radians) a leg swings forward and back at full walking speed... */
+const SHUFFLE_SWING = 0.28;
+/** ...and how much the knee lifts on the back swing, relative to that. */
+const SHUFFLE_KNEE = 0.5;
 const GRAVITY = 9.81;
 
 const ARM_PARTS = new Set<PartName>(["upperArmL", "forearmL", "upperArmR", "forearmR"]);
@@ -416,13 +421,14 @@ export class Ragdoll {
     // direction, so they stay under the hips when the body bends over; muscles push back on the pelvis, so
     // they can't twist it.
     this.stride += (this.grounded ? this.speed : 0) * STRIDE_PER_METRE * dt;
-    const swing = this.grounded ? Math.min(this.speed / WALK_SPEED, 1.4) * 0.55 : 0.4;
+    // In the air the legs just hang.
+    const swing = this.grounded ? Math.min(this.speed / WALK_SPEED, 1) * SHUFFLE_SWING : 0;
     for (const [thigh, shin, phase] of [
       ["thighL", "shinL", 0],
       ["thighR", "shinR", Math.PI],
     ] as const) {
       const s = Math.sin(this.stride + phase) * swing;
-      const knee = Math.max(0, -Math.cos(this.stride + phase)) * swing * 1.2;
+      const knee = Math.max(0, -Math.cos(this.stride + phase)) * swing * SHUFFLE_KNEE;
       // Knees bend just enough to keep the feet on the ground: thigh tipped forward and shin back by the
       // same angle. Uses how high the hips actually are when standing on something.
       const hipHeight = this.grounded ? groundDistance - HIP_BELOW_PELVIS : LEG_LENGTH - crouch;

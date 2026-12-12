@@ -15,7 +15,7 @@ Progress tracker, grouped by area. Checked items are done and committed. Design 
 - [x] Third-person over-the-shoulder camera with mouse look
 - [x] Ragdoll body: pelvis, chest, head, upper/lower arms, upper/lower legs, jointed
 - [x] Balance: stays upright, faces where the camera looks, wobbles when pushed
-- [x] Walking and running driven by forces, with procedural leg swing
+- [x] Walking and running driven by forces, with a small quick leg shuffle (legs hang still in the air)
 - [x] Jumping, with a short wait on the ground before the next jump
 - [x] Bending over when looking down, standing back up when looking up
 - [x] Simple shape-people visuals with a colour per player

@@ -51,13 +51,22 @@ function bendAndGrab(weight: WeightClass, carriers: number): { sim: Sim; players
   return { sim, players };
 }
 
-/** Height of the bar after the carriers stand up holding it. */
+/**
+ * Average height of the bar once the carriers have stood up holding it. Wobbling carriers make it bob,
+ * so it's averaged over two seconds rather than read at one moment.
+ */
 function liftHeight(weight: WeightClass, carriers: number): number {
   const { sim, players } = bendAndGrab(weight, carriers);
   const lift = { ...emptyInput(), pitch: 0, grabLeft: true, grabRight: true };
   for (const player of players) sim.setInput(player.id, lift);
-  run(sim, 3);
-  return sim.pieces.get("bar")!.position().y;
+  run(sim, 2);
+  let total = 0;
+  const ticks = 2 * TICK_RATE;
+  for (let i = 0; i < ticks; i++) {
+    sim.step();
+    total += sim.pieces.get("bar")!.position().y;
+  }
+  return total / ticks;
 }
 
 describe("carrying with hands", () => {
