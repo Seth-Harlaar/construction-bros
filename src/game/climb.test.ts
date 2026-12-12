@@ -123,17 +123,32 @@ describe("climbing", () => {
 
 describe("reaching", () => {
   it("grabs a wall where the crosshair points, even standing right up against it", () => {
-    const { sim, player } = ledge(2.5, -0.1);
-    // Look a little up the wall in front and reach with the right hand.
-    sim.setInput("p", reach({ pitch: 0.25, grabLeft: false }));
+    for (const pitch of [0.1, 0.35]) {
+      const { sim, player } = ledge(2.5, -0.15);
+      // Point at the wall just in front and reach with the right hand.
+      sim.setInput("p", reach({ pitch, grabLeft: false }));
+      run(sim, 1);
+      expect(player.ragdoll.hands.right.hold, `pitch ${pitch}`).not.toBeNull();
+      // It grabs up where it's pointing, not low down where the arm swings up from.
+      const tip = player.ragdoll.handPosition("right");
+      expect(tip.y, `pitch ${pitch}`).toBeGreaterThan(0.95);
+      expect(tip.distanceTo(player.ragdoll.hands.right.target!), `pitch ${pitch}`).toBeLessThan(0.3);
+    }
+  });
+
+  it("holds a raised arm steady when there's nothing to grab", () => {
+    const { sim, player } = ledge(1, 6);
+    sim.setInput("p", reach({ pitch: 0.3 }));
     run(sim, 1);
-    const hand = player.ragdoll.hands.right;
-    expect(hand.hold).not.toBeNull();
-    // The crosshair is further up than an arm reaches, so the hand goes as high as it can towards it,
-    // instead of catching the wall on the way up from hanging by the side.
-    const tip = player.ragdoll.handPosition("right");
-    expect(tip.y).toBeGreaterThan(1.25);
-    expect(player.aimPoint.y).toBeGreaterThan(tip.y);
+    // Over the next second the hands barely move relative to the body.
+    let peak = 0;
+    for (let i = 0; i < TICK_RATE; i++) {
+      sim.step();
+      const hv = player.ragdoll.hands.left.forearm.linvel();
+      const cv = player.ragdoll.part("chest").body.linvel();
+      peak = Math.max(peak, Math.hypot(hv.x - cv.x, hv.y - cv.y, hv.z - cv.z));
+    }
+    expect(peak).toBeLessThan(0.3);
   });
 });
 

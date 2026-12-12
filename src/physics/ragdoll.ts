@@ -114,8 +114,19 @@ const MANTLE_PROBE_ABOVE = 0.35;
 const GRAB_ARRIVED = 0.25;
 /** ...or once it has come to rest against something (m/s relative to the chest). */
 const GRAB_SETTLED_SPEED = 0.8;
-const ARM_STIFFNESS = 2500;
-const ARM_DAMPING = 150;
+/**
+ * Arms move the hand towards its target by asking for a velocity (distance × ARM_GAIN, relative to the
+ * chest) and closing ARM_BLEND of the gap each tick, rather than a stiff spring with heavy damping, which
+ * overshot every tick and made empty-handed reaching twitch. Still capped at the arm's strength, so heavy
+ * loads sag and drag as before.
+ */
+const ARM_GAIN = 30;
+const ARM_BLEND = 0.3;
+/** Mass the arm force works on: upper arm and forearm. */
+const ARM_MASS = 5;
+/** Muscle stiffness of an arm that's just hanging (gain, blend): firm enough not to flop about when walking. */
+const HANG_GAIN = 8;
+const HANG_BLEND = 0.25;
 
 const WALK_SPEED = 1.75;
 const RUN_SPEED = 3;
@@ -131,6 +142,10 @@ const HOVER_STIFFNESS = 120;
 const HOVER_DAMPING = 14;
 /** How far the body crouches and bends forward when looking straight down. */
 const MAX_CROUCH = 0.25;
+/** Hip joint to sole, standing straight. */
+const LEG_LENGTH = 0.5;
+/** Hip joints sit this far below the pelvis centre. */
+const HIP_BELOW_PELVIS = 0.05;
 const MAX_BEND = 1.2;
 const STRIDE_PER_METRE = 5;
 const GRAVITY = 9.81;
@@ -391,9 +406,9 @@ export class Ragdoll {
     steer(chest, bent, 14, 0.5);
     steer(this.part("head").body, bent.clone().multiply(quatFromAxisAngle(X_AXIS, Math.max(input.pitch, -0.3) * 0.6)), 10, 0.3);
 
-    // Legs: swing with distance travelled, knees bend when crouching. Steered relative to the pelvis so they
-    // follow it instead of twisting it.
-    const pelvisQuat = bodyQuat(pelvis);
+    // Legs: swing with distance travelled, knees bend when crouching. Aimed relative to the upright facing
+    // direction, so they stay under the hips when the body bends over; muscles push back on the pelvis, so
+    // they can't twist it.
     this.stride += (this.grounded ? this.speed : 0) * STRIDE_PER_METRE * dt;
     const swing = this.grounded ? Math.min(this.speed / WALK_SPEED, 1.4) * 0.55 : 0.4;
     for (const [thigh, shin, phase] of [
@@ -402,10 +417,14 @@ export class Ragdoll {
     ] as const) {
       const s = Math.sin(this.stride + phase) * swing;
       const knee = Math.max(0, -Math.cos(this.stride + phase)) * swing * 1.2;
-      const hip = s + crouch * 2.2;
+      // Knees bend just enough to keep the feet on the ground: thigh tipped forward and shin back by the
+      // same angle. Uses how high the hips actually are when standing on something.
+      const hipHeight = this.grounded ? groundDistance - HIP_BELOW_PELVIS : LEG_LENGTH - crouch;
+      const kneeBend = Math.acos(THREE.MathUtils.clamp(hipHeight / LEG_LENGTH, 0, 1));
+      const hip = s + kneeBend;
       const thighBody = this.part(thigh).body;
-      flex(thighBody, pelvis, pelvisQuat.clone().multiply(quatFromAxisAngle(X_AXIS, hip)), 16, 0.4);
-      flex(this.part(shin).body, thighBody, pelvisQuat.clone().multiply(quatFromAxisAngle(X_AXIS, hip - knee - crouch * 4)), 16, 0.4);
+      flex(thighBody, pelvis, facing.clone().multiply(quatFromAxisAngle(X_AXIS, hip)), 20, 0.8);
+      flex(this.part(shin).body, thighBody, facing.clone().multiply(quatFromAxisAngle(X_AXIS, s - knee - kneeBend)), 20, 0.8);
     }
 
     // Arms.
@@ -422,8 +441,8 @@ export class Ragdoll {
       hand.target = null;
       if (!hand.reaching) {
         // Hang loose.
-        flex(upper, chest, facing, 3, 0.05);
-        flex(hand.forearm, upper, facing, 3, 0.05);
+        flex(upper, chest, facing, HANG_GAIN, HANG_BLEND);
+        flex(hand.forearm, upper, facing, HANG_GAIN, HANG_BLEND);
         continue;
       }
 
@@ -433,8 +452,8 @@ export class Ragdoll {
       // hand just holds on: grabbing a wall shouldn't float anyone up it.
       const climbingHand = !!hand.hold?.climbing && lookDown > 0;
       if (hand.hold?.climbing && !climbingHand) {
-        flex(upper, chest, facing, 3, 0.05);
-        flex(hand.forearm, upper, facing, 3, 0.05);
+        flex(upper, chest, facing, HANG_GAIN, HANG_BLEND);
+        flex(hand.forearm, upper, facing, HANG_GAIN, HANG_BLEND);
         hand.target = tip;
         continue;
       }
@@ -468,10 +487,13 @@ export class Ragdoll {
 
       // Pull the hand towards the target, and the chest the opposite way.
       const fv = hand.forearm.linvel();
+      const cv = chest.linvel();
+      const handVelocity = new THREE.Vector3(fv.x - cv.x, fv.y - cv.y, fv.z - cv.z);
       const force = target
         .sub(tip)
-        .multiplyScalar(ARM_STIFFNESS)
-        .addScaledVector(new THREE.Vector3(fv.x, fv.y, fv.z), -ARM_DAMPING);
+        .multiplyScalar(ARM_GAIN)
+        .sub(handVelocity)
+        .multiplyScalar((ARM_MASS * ARM_BLEND) / dt);
       // Pulling up gets stronger the further down the player looks.
       const strength = climbingHand ? CLIMB_STRENGTH * lookDown : HAND_STRENGTH;
       if (force.length() > strength) force.setLength(strength);
