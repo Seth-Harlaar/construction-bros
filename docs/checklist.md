@@ -95,8 +95,8 @@ Progress tracker, grouped by area. Checked items are done and committed. Design 
 
 ## Levels
 - [x] Sandbox shed (test level)
-- [ ] Garden shed
-- [ ] Bus stop
+- [x] Garden shed (11 parts: split floor, doorway with lintel, pitched roof on a heavy ridge beam)
+- [x] Bus stop (10 parts: heavy concrete base, glass panels, posts, roof, bench, sign; on a pavement by a road)
 - [ ] Small house
 - [ ] Two-storey house
 - [ ] Watchtower

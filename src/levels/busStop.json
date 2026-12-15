@@ -1,0 +1,47 @@
+{
+  "name": "Bus Stop",
+  "description": "A bus shelter on the pavement: a concrete base that takes three people, glass panels, posts, a roof and a bench.",
+  "ghosts": true,
+  "kinds": {
+    "base": {"size": [4.2, 0.2, 1.8], "weight": "heavy", "color": "#a3a39c"},
+    "glass-back": {"size": [3.8, 2.2, 0.08], "weight": "medium", "color": "#9fd0e0"},
+    "glass-side": {"size": [1.3, 2.2, 0.08], "weight": "light", "color": "#9fd0e0"},
+    "post": {"size": [0.15, 2.5, 0.15], "weight": "light", "color": "#3d4f63"},
+    "roof": {"size": [4.6, 0.15, 2.2], "weight": "medium", "color": "#3d4f63"},
+    "bench": {"size": [2.4, 0.45, 0.45], "weight": "medium", "color": "#8a6a48"},
+    "sign-post": {"size": [0.1, 2.6, 0.1], "weight": "light", "color": "#6d747c"},
+    "sign": {"size": [0.6, 0.6, 0.05], "weight": "light", "color": "#2f7d4f"}
+  },
+  "pieces": [
+    {"id": "B1", "label": "B1", "kind": "base", "position": [-4, 0.1, -7]},
+    {"id": "G1", "label": "G1", "kind": "glass-back", "position": [2, 0.06, -7], "rotation": [90, 0, 0]},
+    {"id": "G2", "label": "G2", "kind": "glass-side", "position": [6, 0.06, -6], "rotation": [90, 0, 0]},
+    {"id": "G3", "label": "G3", "kind": "glass-side", "position": [6, 0.06, -8.6], "rotation": [90, 0, 0]},
+    {"id": "P1", "label": "P1", "kind": "post", "position": [-4, 0.08, -9.5], "rotation": [0, 0, 90]},
+    {"id": "P2", "label": "P2", "kind": "post", "position": [-4, 0.08, -10.2], "rotation": [0, 0, 90]},
+    {"id": "R1", "label": "R1", "kind": "roof", "position": [2, 0.08, -10.5]},
+    {"id": "C1", "label": "C1", "kind": "bench", "position": [6, 0.23, -11]},
+    {"id": "S1", "label": "S1", "kind": "sign-post", "position": [-4, 0.05, -11.5], "rotation": [0, 0, 90]},
+    {"id": "S2", "label": "S2", "kind": "sign", "position": [-1.5, 0.03, -12.5], "rotation": [90, 0, 0]}
+  ],
+  "slots": [
+    {"id": "base", "kind": "base", "position": [0, 0.25, 0]},
+    {"id": "glass-back", "kind": "glass-back", "position": [0, 1.45, -0.8]},
+    {"id": "glass-left", "kind": "glass-side", "position": [-1.95, 1.45, -0.1], "rotation": [0, 90, 0]},
+    {"id": "glass-right", "kind": "glass-side", "position": [1.95, 1.45, -0.1], "rotation": [0, 90, 0]},
+    {"id": "post-left", "kind": "post", "position": [-1.95, 1.6, 0.75]},
+    {"id": "post-right", "kind": "post", "position": [1.95, 1.6, 0.75]},
+    {"id": "roof", "kind": "roof", "position": [0, 2.925, 0]},
+    {"id": "bench", "kind": "bench", "position": [0, 0.575, -0.45]},
+    {"id": "sign-post", "kind": "sign-post", "position": [3.2, 1.45, 1.6]},
+    {"id": "sign", "kind": "sign", "position": [3.2, 2.55, 1.65]}
+  ],
+  "terrain": [
+    {"size": [16, 0.15, 4], "position": [0, 0.075, 0], "color": "#b9b6ae"},
+    {"size": [30, 0.02, 7], "position": [0, 0.01, 5.5], "color": "#45474c"},
+    {"size": [2, 0.03, 0.15], "position": [-6, 0.035, 5.5], "color": "#e8e4d8"},
+    {"size": [2, 0.03, 0.15], "position": [0, 0.035, 5.5], "color": "#e8e4d8"},
+    {"size": [2, 0.03, 0.15], "position": [6, 0.035, 5.5], "color": "#e8e4d8"},
+    {"size": [0.5, 0.9, 0.5], "position": [-5, 0.6, 0.8], "color": "#3b5e3f"}
+  ]
+}
