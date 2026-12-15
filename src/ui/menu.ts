@@ -27,7 +27,6 @@ const SETUP_TABS: { id: TabId; label: string }[] = [
 /** Time limit choices in minutes; null is no limit. */
 const TIME_LIMITS: (number | null)[] = [5, 10, 15, 20, 30, null];
 const DRAWING_SETS = [1, 2, 3, 4];
-const CREW_SIZES = [2, 3, 4, 5, 6, 7, 8];
 const NAME_MAX_LENGTH = 16;
 
 /** Where the setup is remembered between visits, so the host doesn't redo it every time. */
@@ -46,7 +45,13 @@ function defaultSetup(): GameSetup {
   return { level: LEVELS[0], timeLimit: 15 * 60, drawingSets: 1, name: "Builder", character: null, maxCrew: 8 };
 }
 
-function loadSetup(): GameSetup {
+/** Any whole number of players from 1 up; there's deliberately no cap. */
+function validCrewSize(n: unknown): n is number {
+  return Number.isInteger(n) && (n as number) >= 1;
+}
+
+/** The setup as last used, or the defaults. */
+export function loadSetup(): GameSetup {
   const setup = defaultSetup();
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null") as Partial<SavedSetup> | null;
@@ -60,7 +65,7 @@ function loadSetup(): GameSetup {
     if (saved.character === null || CHARACTER_MODELS.includes(saved.character as never)) {
       setup.character = saved.character ?? null;
     }
-    if (CREW_SIZES.includes(saved.maxCrew ?? -1)) setup.maxCrew = saved.maxCrew!;
+    if (validCrewSize(saved.maxCrew)) setup.maxCrew = saved.maxCrew;
   } catch {
     // No storage, or something unreadable in it: the defaults will do.
   }
@@ -295,11 +300,25 @@ export class Menu {
       this.changed();
     });
 
-    const crew = field(fields, "Crew size", "Most players who can join your game, you included.", "Needs multiplayer");
-    choices(crew, CREW_SIZES, this.setup.maxCrew, String, (n) => {
+    const crewField = field(
+      fields,
+      "Crew size",
+      "Most players who can join your game, you included. There's no cap, but your upload speed will be.",
+      "Needs multiplayer",
+    );
+    const crew = el("input", "text-input number-input", crewField);
+    crew.type = "number";
+    crew.min = "1";
+    crew.step = "1";
+    crew.value = String(this.setup.maxCrew);
+    crew.addEventListener("input", () => {
+      const n = Number(crew.value);
+      if (!validCrewSize(n)) return;
       this.setup.maxCrew = n;
       this.changed();
     });
+    // Put back what's actually set if the box was left empty or holding something like 0 or 2.5.
+    crew.addEventListener("change", () => (crew.value = String(this.setup.maxCrew)));
 
     const charField = field(fields, "Your character", "Random gives you someone different every game.");
     const list = el("div", "character-list", charField);

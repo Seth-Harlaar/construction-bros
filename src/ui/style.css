@@ -482,6 +482,10 @@ body {
   font-size: 16px;
 }
 
+.number-input {
+  width: 120px;
+}
+
 .text-input:hover {
   border-color: var(--ink-soft);
 }
@@ -580,7 +584,17 @@ body {
   display: none;
 }
 
+.hud-overlay-card {
+  max-width: 360px;
+}
+
+.hud-overlay-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 20px;
+}
+
 .hud-overlay-card .menu-button {
-  margin-top: 16px;
   pointer-events: auto;
 }

@@ -73,7 +73,7 @@ Progress tracker, grouped by area. Checked items are done and committed. Design 
 - [x] Main menu: Host / Join (Join does nothing until multiplayer)
 - [x] Game setup page with tabs; Level tab lists levels with a site-plan preview
 - [x] Round tab: time limit (5–30 min or none), drawing sets (saved, used once drawings exist)
-- [x] Crew tab: name and crew size (used once multiplayer exists), character pick with a 3D idle preview
+- [x] Crew tab: name and crew size (any number, no cap; used once multiplayer exists), character pick with a 3D idle preview
 - [x] Setup remembered between visits
 - [ ] Lobby: host creates a room, players join, pick hard hat colour
 - [ ] Briefing phase before the timer starts
@@ -121,6 +121,7 @@ Progress tracker, grouped by area. Checked items are done and committed. Design 
 - [x] Mouse look with pointer lock
 - [x] HUD: progress, aim prompts, lock progress bar, controls help, click-to-play
 - [x] Update HUD and help for two-handed grabbing
+- [x] Esc menu: Resume, Start over (same setup, skips the menu), Leave game (game keeps running behind it)
 - [ ] Ping a location
 - [ ] Emotes / shouts (1–4)
 - [ ] Settings: mouse sensitivity, invert Y

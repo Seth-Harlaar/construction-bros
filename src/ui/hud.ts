@@ -29,6 +29,13 @@ export function formatClock(seconds: number): string {
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
 }
 
+/** What the buttons on the pause menu and the time's-up card do. */
+export interface HudActions {
+  resume: () => void;
+  startOver: () => void;
+  leave: () => void;
+}
+
 /** HTML overlay: build progress, the round clock, what you're aiming at, and how to play. */
 export class Hud {
   private readonly status: HTMLDivElement;
@@ -45,7 +52,7 @@ export class Hud {
     private readonly sim: Sim,
     private readonly localPlayerId: string,
     private readonly isPlaying: () => boolean,
-    private readonly backToMenu: () => void,
+    private readonly actions: HudActions,
   ) {
     const root = el("div", "hud", document.body);
     this.status = el("div", "hud-status", root);
@@ -62,8 +69,16 @@ export class Hud {
       "<b>Hold E</b> lock a placed piece · again on a locked piece to pry it loose",
     ].join("<br>");
 
+    // Shown whenever the mouse isn't captured: Esc releases it, so this doubles as the pause menu. The
+    // game keeps running underneath (it's a co-op game; the others won't wait).
     this.overlay = el("div", "hud-overlay", root);
-    this.overlay.innerHTML = `<div class="hud-overlay-card"><h1>${sim.level.name}</h1><p>Click to play</p></div>`;
+    const card = el("div", "hud-overlay-card", this.overlay);
+    el("h1", "", card).textContent = sim.level.name;
+    el("p", "", card).textContent = "Click to play · Esc brings this back. The game doesn't stop while you're here.";
+    const buttons = el("div", "hud-overlay-buttons", card);
+    this.button(buttons, "Resume", actions.resume, true);
+    this.button(buttons, "Start over", actions.startOver);
+    this.button(buttons, "Leave game", actions.leave);
 
     this.timeUp = el("div", "hud-overlay", root);
     this.timeUp.hidden = true;
@@ -127,9 +142,15 @@ export class Hud {
     const card = el("div", "hud-overlay-card", this.timeUp);
     el("h1", "", card).textContent = "Time's up!";
     el("p", "", card).textContent = `The inspector says the ${this.sim.level.name} is ${Math.round(completion * 100)}% done.`;
-    const back = el("button", "menu-button primary", card);
-    back.textContent = "Back to menu";
-    back.addEventListener("click", this.backToMenu);
+    const buttons = el("div", "hud-overlay-buttons", card);
+    this.button(buttons, "Start over", this.actions.startOver, true);
+    this.button(buttons, "Back to menu", this.actions.leave);
     this.timeUp.hidden = false;
+  }
+
+  private button(parent: HTMLElement, label: string, action: () => void, primary = false): void {
+    const button = el("button", primary ? "menu-button primary" : "menu-button", parent);
+    button.textContent = label;
+    button.addEventListener("click", action);
   }
 }

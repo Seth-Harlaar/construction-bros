@@ -5,18 +5,50 @@ import { loadCharacterModel, randomCharacterModel } from "./render/character";
 import { GameView } from "./render/view";
 import { Controls } from "./ui/controls";
 import { Hud } from "./ui/hud";
-import { Menu, type GameSetup } from "./ui/menu";
+import { loadSetup, Menu, type GameSetup } from "./ui/menu";
 
 const LOCAL_ID = "local";
+/** Set just before reloading to start over, so the page skips the menu and goes straight back in. */
+const RESTART_KEY = "construction-game.restart";
 
 // Physics loads while the player is in the menu.
 const physicsReady = RAPIER.init();
 
-const menu = new Menu(async (setup) => {
+function restartRequested(): boolean {
+  try {
+    const restart = sessionStorage.getItem(RESTART_KEY) !== null;
+    sessionStorage.removeItem(RESTART_KEY);
+    return restart;
+  } catch {
+    return false;
+  }
+}
+
+// Leaving and starting over reload the page: simpler than tearing down the renderer, physics world and
+// listeners. Starting over reuses the setup the menu saved when the game was started.
+function leave(): void {
+  location.reload();
+}
+
+function startOver(): void {
+  try {
+    sessionStorage.setItem(RESTART_KEY, "1");
+  } catch {
+    // Without storage this lands on the menu instead; Start is one click away.
+  }
+  location.reload();
+}
+
+if (restartRequested()) {
   await physicsReady;
-  menu.close();
-  startGame(setup);
-});
+  startGame(loadSetup());
+} else {
+  const menu = new Menu(async (setup) => {
+    await physicsReady;
+    menu.close();
+    startGame(setup);
+  });
+}
 
 function startGame({ level, timeLimit, character }: GameSetup): void {
   const sim = new Sim(level.data, { timeLimit });
@@ -28,8 +60,7 @@ function startGame({ level, timeLimit, character }: GameSetup): void {
 
   const view = new GameView(document.getElementById("app")!, sim, LOCAL_ID);
   const controls = new Controls(view.renderer.domElement);
-  // Back to the menu by reloading: simpler than tearing down the renderer, physics world and listeners.
-  const hud = new Hud(sim, LOCAL_ID, () => controls.locked, () => location.reload());
+  const hud = new Hud(sim, LOCAL_ID, () => controls.locked, { resume: () => controls.lock(), startOver, leave });
 
   // The character picked in the setup, or a different one each game.
   loadCharacterModel(character ?? randomCharacterModel())

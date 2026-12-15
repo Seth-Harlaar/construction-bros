@@ -11,7 +11,7 @@ npm test         # headless simulation tests
 npm run build    # typecheck + production build into dist/
 ```
 
-The game opens on the main menu: **Host** goes to the game setup (Level, Round and Crew tabs: level, time limit, your character; then **Start**); **Join** doesn't do anything yet. In game, click to capture the mouse; Esc releases it.
+The game opens on the main menu: **Host** goes to the game setup (Level, Round and Crew tabs: level, time limit, your character; then **Start**); **Join** doesn't do anything yet. In game, click to capture the mouse; Esc releases it and opens the pause menu (Resume, Start over, Leave game). The game doesn't stop while it's open.
 
 ## Controls
 

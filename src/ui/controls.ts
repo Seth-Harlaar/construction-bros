@@ -12,9 +12,7 @@ export class Controls {
   private grabRight = false;
 
   constructor(private readonly canvas: HTMLElement) {
-    canvas.addEventListener("click", () => {
-      if (!this.locked) canvas.requestPointerLock();
-    });
+    canvas.addEventListener("click", () => this.lock());
     window.addEventListener("keydown", (e) => {
       this.keys.add(e.code);
       if (e.code === "Space" || e.code === "Tab") e.preventDefault();
@@ -43,6 +41,16 @@ export class Controls {
 
   get locked(): boolean {
     return document.pointerLockElement === this.canvas;
+  }
+
+  /** Capture the mouse. Browsers refuse for a moment right after Esc releases it; another click will do. */
+  lock(): void {
+    if (this.locked) return;
+    try {
+      void (this.canvas.requestPointerLock() as unknown as Promise<void> | undefined)?.catch?.(() => {});
+    } catch {
+      // Refused: the overlay stays up and the player can click again.
+    }
   }
 
   /** Read the current input for this tick. */
