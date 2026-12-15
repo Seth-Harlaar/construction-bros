@@ -65,10 +65,16 @@ export interface SimPlayer {
   aimPoint: THREE.Vector3;
   /** Set when this player finishes locking or unlocking, so holding E doesn't immediately undo it. */
   interactSpent: boolean;
+  /**
+   * On a client, which pieces the host says this player is holding. Clients don't simulate, so their
+   * ragdolls have no real grips; null on the host.
+   */
+  mirroredHeld: Piece[] | null;
 }
 
 /**
- * The authoritative game state. Only the host runs this; clients will render snapshots of it.
+ * The authoritative game state. Only the host steps this; clients keep a copy that never steps and copy
+ * the host's snapshots into it (see net/snapshot.ts), so the same view and HUD draw both.
  * Keep rendering out of here so it could later run headless.
  */
 export class Sim {
@@ -139,9 +145,25 @@ export class Sim {
       aim: null,
       aimPoint: new THREE.Vector3(),
       interactSpent: false,
+      mirroredHeld: null,
     };
     this.players.set(id, player);
     return player;
+  }
+
+  /** Take a player out of the game, letting go of whatever they held. */
+  removePlayer(id: string): void {
+    const player = this.players.get(id);
+    if (!player) return;
+    for (const part of player.ragdoll.parts.values()) this.ownerByCollider.delete(part.collider.handle);
+    player.ragdoll.dispose();
+    this.players.delete(id);
+  }
+
+  /** Free the physics world. The Sim can't be used afterwards. */
+  dispose(): void {
+    this.eventQueue.free();
+    this.world.free();
   }
 
   setInput(id: string, input: PlayerInput): void {
@@ -161,6 +183,7 @@ export class Sim {
 
   /** Pieces a player is holding, with how many of their hands are on each. */
   heldBy(player: SimPlayer): Piece[] {
+    if (player.mirroredHeld) return player.mirroredHeld;
     const held = new Set<Piece>();
     for (const hand of Object.values(player.ragdoll.hands)) {
       const piece = hand.hold && this.pieceByBody.get(hand.hold.body.handle);
@@ -226,6 +249,11 @@ export class Sim {
     }
     const total = this.slots.size;
     return { total, snapped, locked, completion: total ? (locked + snapped / 2) / total : 0 };
+  }
+
+  /** Record something that happened; clients use this for changes they see in snapshots. */
+  pushEvent(event: SimEvent): void {
+    this.events.push(event);
   }
 
   /** Events since the last call. */
