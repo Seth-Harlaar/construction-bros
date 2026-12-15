@@ -18,8 +18,8 @@ const menu = new Menu(async (setup) => {
   startGame(setup);
 });
 
-function startGame({ level }: GameSetup): void {
-  const sim = new Sim(level.data);
+function startGame({ level, timeLimit, character }: GameSetup): void {
+  const sim = new Sim(level.data, { timeLimit });
   sim.addPlayer(LOCAL_ID, new THREE.Vector3(0, 0, 6));
 
   const crosshair = document.createElement("div");
@@ -28,10 +28,11 @@ function startGame({ level }: GameSetup): void {
 
   const view = new GameView(document.getElementById("app")!, sim, LOCAL_ID);
   const controls = new Controls(view.renderer.domElement);
-  const hud = new Hud(sim, LOCAL_ID, () => controls.locked);
+  // Back to the menu by reloading: simpler than tearing down the renderer, physics world and listeners.
+  const hud = new Hud(sim, LOCAL_ID, () => controls.locked, () => location.reload());
 
-  // A different character each time the game starts.
-  loadCharacterModel(randomCharacterModel())
+  // The character picked in the setup, or a different one each game.
+  loadCharacterModel(character ?? randomCharacterModel())
     .then((gltf) => view.setCharacterModel(gltf))
     .catch((err) => console.error("Character model failed to load; keeping blobs.", err));
 

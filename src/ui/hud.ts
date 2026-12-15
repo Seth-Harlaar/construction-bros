@@ -3,6 +3,8 @@ import type { Sim } from "../game/sim";
 import { HAND_STRENGTH } from "../physics/ragdoll";
 
 const GRAVITY = 9.81;
+/** The clock turns red with this many seconds left. */
+const LOW_TIME = 30;
 
 /** How many people it takes to lift a piece of this weight, two hands each. */
 export function carriersNeeded(weight: WeightClass): number {
@@ -21,7 +23,13 @@ function setText(node: HTMLElement, text: string): void {
   if (node.textContent !== text) node.textContent = text;
 }
 
-/** HTML overlay: build progress, what you're aiming at, and how to play. */
+/** "m:ss" for a number of seconds, rounded up so the clock reads 0:00 only once time is up. */
+export function formatClock(seconds: number): string {
+  const whole = Math.ceil(seconds);
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
+}
+
+/** HTML overlay: build progress, the round clock, what you're aiming at, and how to play. */
 export class Hud {
   private readonly status: HTMLDivElement;
   private readonly prompt: HTMLDivElement;
@@ -29,14 +37,19 @@ export class Hud {
   private readonly bar: HTMLDivElement;
   private readonly barFill: HTMLDivElement;
   private readonly overlay: HTMLDivElement;
+  private readonly timer: HTMLDivElement;
+  private readonly timeUp: HTMLDivElement;
+  private shownTimeUp = false;
 
   constructor(
     private readonly sim: Sim,
     private readonly localPlayerId: string,
     private readonly isPlaying: () => boolean,
+    private readonly backToMenu: () => void,
   ) {
     const root = el("div", "hud", document.body);
     this.status = el("div", "hud-status", root);
+    this.timer = el("div", "hud-timer", root);
     this.prompt = el("div", "hud-prompt", root);
     this.promptText = el("div", "hud-prompt-text", this.prompt);
     this.bar = el("div", "hud-bar", this.prompt);
@@ -51,9 +64,22 @@ export class Hud {
 
     this.overlay = el("div", "hud-overlay", root);
     this.overlay.innerHTML = `<div class="hud-overlay-card"><h1>${sim.level.name}</h1><p>Click to play</p></div>`;
+
+    this.timeUp = el("div", "hud-overlay", root);
+    this.timeUp.hidden = true;
   }
 
   update(): void {
+    const timeLeft = this.sim.timeLeft();
+    this.timer.hidden = timeLeft === null;
+    if (timeLeft !== null) {
+      setText(this.timer, formatClock(timeLeft));
+      this.timer.classList.toggle("low", timeLeft <= LOW_TIME);
+    }
+    if (this.sim.timeUp) {
+      if (!this.shownTimeUp) this.showTimeUp();
+      return;
+    }
     this.overlay.hidden = this.isPlaying();
 
     const { total, snapped, locked, completion } = this.sim.progressSummary();
@@ -89,5 +115,21 @@ export class Hud {
     this.bar.hidden = !working;
     this.bar.classList.toggle("unlock", piece.state === "locked");
     this.barFill.style.width = `${Math.min(1, piece.progress) * 100}%`;
+  }
+
+  /** Round over: show how far the building got and let go of the mouse so the button can be clicked. */
+  private showTimeUp(): void {
+    this.shownTimeUp = true;
+    this.overlay.hidden = true;
+    this.prompt.hidden = true;
+    document.exitPointerLock();
+    const { completion } = this.sim.progressSummary();
+    const card = el("div", "hud-overlay-card", this.timeUp);
+    el("h1", "", card).textContent = "Time's up!";
+    el("p", "", card).textContent = `The inspector says the ${this.sim.level.name} is ${Math.round(completion * 100)}% done.`;
+    const back = el("button", "menu-button primary", card);
+    back.textContent = "Back to menu";
+    back.addEventListener("click", this.backToMenu);
+    this.timeUp.hidden = false;
   }
 }

@@ -72,11 +72,12 @@ Progress tracker, grouped by area. Checked items are done and committed. Design 
 - [x] Completion score (locked = full, snapped = half)
 - [x] Main menu: Host / Join (Join does nothing until multiplayer)
 - [x] Game setup page with tabs; Level tab lists levels with a site-plan preview
-- [ ] Game setup tabs: Round (time limit, drawing sets), Crew
+- [x] Round tab: time limit (5–30 min or none), drawing sets (saved, used once drawings exist)
+- [x] Crew tab: name and crew size (used once multiplayer exists), character pick with a 3D idle preview
+- [x] Setup remembered between visits
 - [ ] Lobby: host creates a room, players join, pick hard hat colour
-- [ ] Lobby settings: time limit, number of drawing sets
 - [ ] Briefing phase before the timer starts
-- [ ] Round timer
+- [x] Round timer: clock in the HUD (red under 30 s); at zero the world freezes and shows % done, with a way back to the menu
 - [ ] "Call Inspector" to end early
 - [ ] Time bonus
 - [ ] Star rating (60% / 85% / 100% with time left)

@@ -38,6 +38,11 @@ export const SNAP_SLIDE_TICKS = Math.round(TICK_RATE * 0.3);
 /** A piece knocked out of a slot can't snap again for this long. */
 const RESNAP_DELAY_TICKS = TICK_RATE;
 
+export interface SimOptions {
+  /** Length of the round in seconds; null or missing for no limit. */
+  timeLimit?: number | null;
+}
+
 /** Things that happened during a tick, for sounds and effects (and later, for sending to clients). */
 export interface SimEvent {
   type: "snap" | "unsnap" | "lock" | "unlock";
@@ -83,7 +88,10 @@ export class Sim {
   private events: SimEvent[] = [];
   tick = 0;
 
-  constructor(readonly level: LevelData) {
+  constructor(
+    readonly level: LevelData,
+    readonly options: SimOptions = {},
+  ) {
     this.world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
     this.world.timestep = DT;
 
@@ -178,7 +186,19 @@ export class Sim {
     player.ragdoll.attach(player.ragdoll.hands[side], piece.collider, piece.body, point);
   }
 
+  /** Seconds left on the clock, or null if the round has no time limit. */
+  timeLeft(): number | null {
+    const limit = this.options.timeLimit;
+    return limit == null ? null : Math.max(0, limit - this.tick * DT);
+  }
+
+  /** Out of time: the building is judged as it stands and nothing moves any more. */
+  get timeUp(): boolean {
+    return this.timeLeft() === 0;
+  }
+
   step(): void {
+    if (this.timeUp) return;
     for (const player of this.players.values()) {
       this.updateAim(player);
       player.ragdoll.control(player.input, DT);

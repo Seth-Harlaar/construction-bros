@@ -111,7 +111,7 @@ body {
 
 /* ---- Menu: blueprint paper with hi-vis buttons ---- */
 
-.menu {
+:root {
   --paper: #1d4f7c;
   --paper-dark: #163d61;
   --line: rgba(255, 255, 255, 0.07);
@@ -120,6 +120,10 @@ body {
   --ink-soft: rgba(238, 244, 250, 0.7);
   --hivis: #f5c518;
   --hivis-dark: #d9a90a;
+}
+
+.menu {
+  scrollbar-color: var(--ink-soft) transparent;
   position: fixed;
   inset: 0;
   z-index: 10;
@@ -214,7 +218,10 @@ body {
 
 .menu-button:focus-visible,
 .setup-tab:focus-visible,
-.level-card:focus-visible {
+.level-card:focus-visible,
+.choice:focus-visible,
+.character-option:focus-visible,
+.text-input:focus-visible {
   outline: 3px solid var(--hivis);
   outline-offset: 3px;
 }
@@ -233,7 +240,8 @@ body {
 .menu-setup {
   display: flex;
   flex-direction: column;
-  min-height: min(640px, calc(100vh - 48px));
+  /* Same height on every tab, so the page doesn't jump about when switching. */
+  height: min(720px, calc(100vh - 48px));
   border: 2px solid var(--line-strong);
   border-radius: 10px;
   background: rgba(22, 61, 97, 0.85);
@@ -272,7 +280,7 @@ body {
   cursor: pointer;
 }
 
-.setup-tab:hover:not(:disabled) {
+.setup-tab:hover {
   color: var(--ink);
 }
 
@@ -283,20 +291,11 @@ body {
   box-shadow: inset 0 3px 0 var(--hivis);
 }
 
-.setup-tab:disabled {
-  cursor: default;
-  opacity: 0.5;
-}
-
-.setup-tab .soon {
-  margin-left: 6px;
-  font-size: 10px;
-  letter-spacing: 0.08em;
-  vertical-align: 2px;
-}
 
 .setup-body {
   flex: 1;
+  min-height: 0;
+  overflow-y: auto;
   padding: 24px;
   background: var(--paper);
 }
@@ -405,4 +404,183 @@ body {
   font-size: 12px;
   letter-spacing: 0.04em;
   color: var(--ink-soft);
+}
+
+/* ---- Settings fields ---- */
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  min-width: 0;
+}
+
+.field-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.field-note {
+  padding: 2px 6px;
+  border: 1px solid var(--ink-soft);
+  border-radius: 4px;
+  color: var(--ink-soft);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.field-hint {
+  max-width: 60ch;
+  margin: 4px 0 12px;
+  color: var(--ink-soft);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.choice-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.choice {
+  min-width: 52px;
+  padding: 9px 16px;
+  border: 2px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--paper-dark);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.choice:hover {
+  border-color: var(--ink-soft);
+}
+
+.choice[aria-pressed="true"],
+.character-option[aria-pressed="true"] {
+  border-color: var(--hivis);
+  background: var(--hivis);
+  color: #1b1b1b;
+}
+
+.text-input {
+  width: min(320px, 100%);
+  padding: 10px 12px;
+  border: 2px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--paper-dark);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+}
+
+.text-input:hover {
+  border-color: var(--ink-soft);
+}
+
+/* ---- Crew tab ---- */
+
+.crew-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  gap: 24px;
+}
+
+.character-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 6px;
+  max-height: 220px;
+  padding-right: 6px;
+  overflow-y: auto;
+}
+
+.character-option {
+  padding: 7px 10px;
+  border: 2px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--paper-dark);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.character-option:hover {
+  border-color: var(--ink-soft);
+}
+
+.character-stage {
+  position: relative;
+  align-self: start;
+  border: 2px solid var(--line-strong);
+  border-radius: 8px;
+  background: radial-gradient(circle at 50% 85%, rgba(255, 255, 255, 0.14), transparent 60%), var(--paper-dark);
+  overflow: hidden;
+}
+
+.character-preview {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+}
+
+.character-random {
+  position: absolute;
+  inset: 0 0 40px;
+  display: grid;
+  place-items: center;
+  font-size: 96px;
+  font-weight: 900;
+  color: var(--ink-soft);
+}
+
+.character-random[hidden] {
+  display: none;
+}
+
+.character-caption {
+  padding: 10px;
+  border-top: 2px solid var(--line-strong);
+  font-weight: 800;
+  text-align: center;
+}
+
+@media (max-width: 720px) {
+  .crew-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---- Round timer and time's up ---- */
+
+.hud-timer {
+  position: absolute;
+  top: 10px;
+  right: 16px;
+  font-size: 26px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-timer.low {
+  color: #ff6b57;
+}
+
+.hud-timer[hidden] {
+  display: none;
+}
+
+.hud-overlay-card .menu-button {
+  margin-top: 16px;
+  pointer-events: auto;
 }
