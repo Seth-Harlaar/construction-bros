@@ -50,6 +50,8 @@ export interface TerrainBlock {
 
 export interface LevelData {
   name: string;
+  /** One or two lines shown on the level select. */
+  description?: string;
   /** Show ghost outlines of empty slots. */
   ghosts: boolean;
   kinds: Record<string, PieceKind>;

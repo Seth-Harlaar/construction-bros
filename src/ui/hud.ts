@@ -1,8 +1,13 @@
-import { WEIGHT_MASS } from "../game/level";
+import { WEIGHT_MASS, type WeightClass } from "../game/level";
 import type { Sim } from "../game/sim";
 import { HAND_STRENGTH } from "../physics/ragdoll";
 
 const GRAVITY = 9.81;
+
+/** How many people it takes to lift a piece of this weight, two hands each. */
+export function carriersNeeded(weight: WeightClass): number {
+  return Math.ceil((WEIGHT_MASS[weight] * GRAVITY) / (2 * HAND_STRENGTH));
+}
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, parent: HTMLElement): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
@@ -75,8 +80,7 @@ export class Hud {
     } else if (piece.state === "snapped") {
       text = `${label} is in place — hold E to lock it`;
     } else {
-      const mass = WEIGHT_MASS[piece.kind.weight];
-      const needed = Math.ceil((mass * GRAVITY) / (2 * HAND_STRENGTH));
+      const needed = carriersNeeded(piece.kind.weight);
       text = `${label} · ${piece.kind.weight}${needed > 1 ? ` (needs ${needed} people)` : ""} — reach and grab`;
     }
     setText(this.promptText, text);

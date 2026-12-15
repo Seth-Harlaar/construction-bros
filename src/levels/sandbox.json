@@ -1,5 +1,6 @@
 {
   "name": "Sandbox Shed",
+  "description": "A one-room shed next to an obstacle course. For trying out moving, climbing and building.",
   "ghosts": true,
   "kinds": {
     "floor": {"size": [3, 0.2, 3], "weight": "light", "color": "#b9b2a6"},

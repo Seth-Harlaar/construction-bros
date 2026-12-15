@@ -1,40 +1,53 @@
 import RAPIER from "@dimforge/rapier3d-compat";
 import * as THREE from "three";
 import { DT, Sim } from "./game/sim";
-import { sandbox } from "./levels";
 import { loadCharacterModel, randomCharacterModel } from "./render/character";
 import { GameView } from "./render/view";
 import { Controls } from "./ui/controls";
 import { Hud } from "./ui/hud";
-
-await RAPIER.init();
+import { Menu, type GameSetup } from "./ui/menu";
 
 const LOCAL_ID = "local";
 
-const sim = new Sim(sandbox);
-sim.addPlayer(LOCAL_ID, new THREE.Vector3(0, 0, 6));
+// Physics loads while the player is in the menu.
+const physicsReady = RAPIER.init();
 
-const view = new GameView(document.getElementById("app")!, sim, LOCAL_ID);
-const controls = new Controls(view.renderer.domElement);
-const hud = new Hud(sim, LOCAL_ID, () => controls.locked);
-
-// A different character each time the game starts.
-loadCharacterModel(randomCharacterModel())
-  .then((gltf) => view.setCharacterModel(gltf))
-  .catch((err) => console.error("Character model failed to load; keeping blobs.", err));
-
-// Fixed-step simulation, rendered as fast as the browser allows.
-let last = performance.now();
-let accumulator = 0;
-view.renderer.setAnimationLoop((now) => {
-  accumulator = Math.min(accumulator + (now - last) / 1000, 0.25);
-  last = now;
-  while (accumulator >= DT) {
-    sim.setInput(LOCAL_ID, controls.sample());
-    sim.step();
-    accumulator -= DT;
-  }
-  view.handleEvents(sim.drainEvents());
-  view.render();
-  hud.update();
+const menu = new Menu(async (setup) => {
+  await physicsReady;
+  menu.close();
+  startGame(setup);
 });
+
+function startGame({ level }: GameSetup): void {
+  const sim = new Sim(level.data);
+  sim.addPlayer(LOCAL_ID, new THREE.Vector3(0, 0, 6));
+
+  const crosshair = document.createElement("div");
+  crosshair.id = "crosshair";
+  document.body.appendChild(crosshair);
+
+  const view = new GameView(document.getElementById("app")!, sim, LOCAL_ID);
+  const controls = new Controls(view.renderer.domElement);
+  const hud = new Hud(sim, LOCAL_ID, () => controls.locked);
+
+  // A different character each time the game starts.
+  loadCharacterModel(randomCharacterModel())
+    .then((gltf) => view.setCharacterModel(gltf))
+    .catch((err) => console.error("Character model failed to load; keeping blobs.", err));
+
+  // Fixed-step simulation, rendered as fast as the browser allows.
+  let last = performance.now();
+  let accumulator = 0;
+  view.renderer.setAnimationLoop((now) => {
+    accumulator = Math.min(accumulator + (now - last) / 1000, 0.25);
+    last = now;
+    while (accumulator >= DT) {
+      sim.setInput(LOCAL_ID, controls.sample());
+      sim.step();
+      accumulator -= DT;
+    }
+    view.handleEvents(sim.drainEvents());
+    view.render();
+    hud.update();
+  });
+}

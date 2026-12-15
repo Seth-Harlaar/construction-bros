@@ -11,7 +11,7 @@ npm test         # headless simulation tests
 npm run build    # typecheck + production build into dist/
 ```
 
-Click the game to capture the mouse; Esc releases it.
+The game opens on the main menu: **Host** goes to the game setup (pick a level, then **Start**); **Join** doesn't do anything yet. In game, click to capture the mouse; Esc releases it.
 
 ## Controls
 

@@ -70,8 +70,11 @@ Progress tracker, grouped by area. Checked items are done and committed. Design 
 
 ## Round Flow & Scoring
 - [x] Completion score (locked = full, snapped = half)
+- [x] Main menu: Host / Join (Join does nothing until multiplayer)
+- [x] Game setup page with tabs; Level tab lists levels with a site-plan preview
+- [ ] Game setup tabs: Round (time limit, drawing sets), Crew
 - [ ] Lobby: host creates a room, players join, pick hard hat colour
-- [ ] Lobby settings: level, time limit, number of drawing sets
+- [ ] Lobby settings: time limit, number of drawing sets
 - [ ] Briefing phase before the timer starts
 - [ ] Round timer
 - [ ] "Call Inspector" to end early

@@ -108,3 +108,301 @@ body {
   margin: 0;
   opacity: 0.85;
 }
+
+/* ---- Menu: blueprint paper with hi-vis buttons ---- */
+
+.menu {
+  --paper: #1d4f7c;
+  --paper-dark: #163d61;
+  --line: rgba(255, 255, 255, 0.07);
+  --line-strong: rgba(255, 255, 255, 0.14);
+  --ink: #eef4fa;
+  --ink-soft: rgba(238, 244, 250, 0.7);
+  --hivis: #f5c518;
+  --hivis-dark: #d9a90a;
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  overflow: auto;
+  color: var(--ink);
+  background-color: var(--paper);
+  background-image:
+    linear-gradient(var(--line-strong) 1px, transparent 1px),
+    linear-gradient(90deg, var(--line-strong) 1px, transparent 1px),
+    linear-gradient(var(--line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--line) 1px, transparent 1px);
+  background-size: 120px 120px, 120px 120px, 24px 24px, 24px 24px;
+}
+
+.menu-panel {
+  width: min(960px, 100%);
+}
+
+.menu-main {
+  text-align: center;
+}
+
+.menu-kicker {
+  font-size: 13px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.menu-title {
+  margin: 8px 0 4px;
+  font-size: clamp(40px, 7vw, 76px);
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+  line-height: 1;
+}
+
+.menu-tagline {
+  margin: 0 0 40px;
+  color: var(--ink-soft);
+  font-size: 17px;
+}
+
+.menu-buttons {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.menu-buttons .menu-button {
+  width: 240px;
+  font-size: 20px;
+  padding: 14px 0;
+}
+
+.menu-button {
+  padding: 10px 26px;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.menu-button:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.menu-button.primary {
+  border-color: var(--hivis);
+  background: var(--hivis);
+  color: #1b1b1b;
+  /* Hazard stripes along the bottom edge. */
+  background-image: repeating-linear-gradient(-45deg, #1b1b1b 0 8px, transparent 8px 16px);
+  background-size: 100% 5px;
+  background-repeat: no-repeat;
+  background-position: bottom;
+}
+
+.menu-button.primary:hover {
+  background-color: var(--hivis-dark);
+}
+
+.menu-button:focus-visible,
+.setup-tab:focus-visible,
+.level-card:focus-visible {
+  outline: 3px solid var(--hivis);
+  outline-offset: 3px;
+}
+
+.menu-button.nope {
+  animation: nope 0.3s;
+}
+
+@keyframes nope {
+  20%, 60% { transform: translateX(-6px); }
+  40%, 80% { transform: translateX(6px); }
+}
+
+/* ---- Game setup ---- */
+
+.menu-setup {
+  display: flex;
+  flex-direction: column;
+  min-height: min(640px, calc(100vh - 48px));
+  border: 2px solid var(--line-strong);
+  border-radius: 10px;
+  background: rgba(22, 61, 97, 0.85);
+}
+
+.setup-header {
+  padding: 20px 24px 0;
+  border-bottom: 2px solid var(--line-strong);
+}
+
+.setup-title {
+  margin: 0 0 14px;
+  font-size: 26px;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.setup-tabs {
+  display: flex;
+  gap: 4px;
+}
+
+.setup-tab {
+  position: relative;
+  bottom: -2px;
+  padding: 10px 20px;
+  border: 2px solid transparent;
+  border-bottom: none;
+  border-radius: 6px 6px 0 0;
+  background: none;
+  color: var(--ink-soft);
+  font: inherit;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.setup-tab:hover:not(:disabled) {
+  color: var(--ink);
+}
+
+.setup-tab[aria-selected="true"] {
+  border-color: var(--line-strong);
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: inset 0 3px 0 var(--hivis);
+}
+
+.setup-tab:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.setup-tab .soon {
+  margin-left: 6px;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  vertical-align: 2px;
+}
+
+.setup-body {
+  flex: 1;
+  padding: 24px;
+  background: var(--paper);
+}
+
+.setup-footer {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 24px;
+  border-top: 2px solid var(--line-strong);
+}
+
+.setup-summary {
+  flex: 1;
+  text-align: right;
+  color: var(--ink-soft);
+}
+
+/* ---- Level select ---- */
+
+.level-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+}
+
+.level-card {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  border: 2px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--paper-dark);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.level-card:hover {
+  border-color: var(--ink-soft);
+}
+
+.level-card[aria-pressed="true"] {
+  border-color: var(--hivis);
+  box-shadow: 0 0 0 2px var(--hivis);
+}
+
+.level-preview {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  background: rgba(255, 255, 255, 0.04);
+  border-bottom: 2px solid var(--line-strong);
+}
+
+.plan-terrain {
+  fill: #9aa3ab;
+  opacity: 0.55;
+}
+
+.plan-slot {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 0.08;
+  stroke-dasharray: 0.25 0.15;
+}
+
+.plan-piece {
+  stroke: rgba(0, 0, 0, 0.4);
+  stroke-width: 0.05;
+}
+
+.level-info {
+  padding: 12px 14px 14px;
+}
+
+.level-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.level-badge {
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--hivis);
+  color: #1b1b1b;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.level-description {
+  margin-top: 6px;
+  color: var(--ink-soft);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.level-stats {
+  margin-top: 10px;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: var(--ink-soft);
+}
