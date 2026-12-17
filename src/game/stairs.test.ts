@@ -11,13 +11,13 @@ beforeAll(async () => {
   await RAPIER.init();
 });
 
-const STAIR_KINDS = new Set(["step", "walkway", "landing"]);
+const STAIR_KINDS = ["step", "walkway", "landing"];
 
-/** Put every stair piece straight into its slot and let it snap. */
-function buildStairs(sim: Sim, level: LevelData): void {
+/** Put every piece of these kinds straight into its slot and let it snap. */
+function buildStairs(sim: Sim, level: LevelData, kinds = STAIR_KINDS): void {
   const used = new Set<Piece>();
   for (const slot of level.slots) {
-    if (!STAIR_KINDS.has(slot.kind)) continue;
+    if (!kinds.includes(slot.kind)) continue;
     const piece = [...sim.pieces.values()].find((p) => p.def.kind === slot.kind && !used.has(p))!;
     used.add(piece);
     const [x, y, z] = slot.position;
@@ -42,16 +42,17 @@ function climb(sim: Sim, start: [number, number, number], yaw: number, seconds: 
   return best;
 }
 
-function built(level: LevelData): Sim {
+function built(level: LevelData, kinds = STAIR_KINDS): Sim {
   const sim = new Sim(level);
-  buildStairs(sim, level);
+  buildStairs(sim, level, kinds);
   return sim;
 }
 
 describe("stairs", () => {
-  it("Two-Storey House: the built staircase goes up the front to the upper floor", () => {
-    // Climbs towards -x (yaw π/2), at z 3.1, from x 5.8 to the landing in front of the upstairs door.
-    expect(climb(built(twoStoreyHouse), [6.6, 0, 3.1], Math.PI / 2, 8)).toBeGreaterThan(3.05 - 0.2);
+  it("Two-Storey House: the stairs inside go from the ground floor up through the stairwell", () => {
+    // Along the inside of the west wall (x -3.15), climbing towards -z from just inside the front wall.
+    const sim = built(twoStoreyHouse, ["step", "floor"]);
+    expect(climb(sim, [-3.15, 0.2, 3.4], 0, 8)).toBeGreaterThan(3.05 - 0.2);
   });
 
   it("Watchtower: the first built flight goes up from the ground to the first walkway", () => {

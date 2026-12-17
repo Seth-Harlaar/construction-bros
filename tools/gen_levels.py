@@ -200,35 +200,109 @@ small = {
 }
 dump("src/levels/smallHouse.json", small)
 
-# ---- Two-Storey House ----
+# ---- Two-Storey House: 8 x 7.5 m, with the stairs inside along the west wall ----
 UP = 0.2 + H  # top of the ground floor walls: 2.6
 BEAM_H = 0.25
 UPPER_FLOOR = UP + BEAM_H + 0.2  # 3.05
+BIG_W = 8
+BIG_D = 7.5
+BIG_X = BIG_W / 2 - T / 2  # side wall planes
+BIG_Z = BIG_D / 2 - T / 2  # front and back wall planes
+BAYS_X = [-3, -1, 1, 3]  # 2 m wall bays and floor columns
+ROWS_Z = [-2.5, 0, 2.5]  # 2.5 m floor rows
+SIDE_W = (BIG_D - 2 * T) / 3  # three side panels between the front and back walls
+SIDES_Z = [-SIDE_W, 0, SIDE_W]
+# Stairs: a lane along the inside of the west wall, climbing from the front towards -z onto the
+# upper floor's back-west panel. The upper panels above them are left out (the stairwell).
+STAIR_X = -BIG_W / 2 + T + 0.1 + STAIR_WIDTH / 2
+STAIR_TOP_Z = ROWS_Z[0] + 1.25  # the back row's front edge, where the stairs arrive
+STEPS_UP = 12
+STAIRWELL = {(0, 1), (0, 2)}  # (bay, row) of upper floor panels left out
+
 two_kinds = dict(HOUSE_KINDS)
+two_kinds["side"] = {"size": [SIDE_W, H, T], "weight": "medium", "color": "#dfd2b8"}
+two_kinds["sill"] = {"size": [SIDE_W, 0.9, T], "weight": "light", "color": "#cdb994"}
+two_kinds["head"] = {"size": [SIDE_W, 0.6, T], "weight": "light", "color": "#cdb994"}
+two_kinds["front-sill"] = {"size": [2, 0.9, T], "weight": "light", "color": "#cdb994"}
+two_kinds["front-head"] = {"size": [2, 0.6, T], "weight": "light", "color": "#cdb994"}
 two_kinds["beam"] = {"size": [6.3, BEAM_H, 0.25], "weight": "heavy", "color": "#7a8a99"}
-two_kinds["step"] = {"size": [STEP_DEPTH, 0.2, STAIR_WIDTH], "weight": "light", "color": "#9b9b94"}
-two_kinds["landing"] = {"size": [1.2, 0.2, 1.2], "weight": "light", "color": "#8f8f88"}
-# Outside the front, climbing towards -x to a landing at the upstairs door.
-STAIR_Z = 2.5 + 0.6
-TWO_STEPS = 13
-two_stairs = [{"id": f"step-{k}", "kind": "step", "position": r([0.6 + STEP_DEPTH * (TWO_STEPS - k - 0.5), UPPER_FLOOR * k / TWO_STEPS - 0.1, STAIR_Z])}
-              for k in range(1, TWO_STEPS)]
-two_stairs.append({"id": "landing", "kind": "landing", "position": r([0, UPPER_FLOOR - 0.1, STAIR_Z])})
+two_kinds["step"] = {"size": [STAIR_WIDTH, 0.2, STEP_DEPTH], "weight": "light", "color": "#9b9b94"}
+
+BIG_ROOF_W = (BIG_W + 0.6) / 4
+BIG_ROOF_SLOPE = (BIG_D / 2 + 0.3) / math.cos(math.radians(ROOF_ANGLE))
+two_kinds["roof"] = {"size": [round(BIG_ROOF_W, 3), ROOF_T, round(BIG_ROOF_SLOPE, 3)], "weight": "light", "color": "#9c4a3c"}
+two_kinds["ridge"] = {"size": [BIG_W + 0.8, 0.2, 0.2], "weight": "heavy", "color": "#6b5640"}
+
+
+def big_floor(y_top, tag, skip=frozenset()):
+    return [{"id": f"{tag}floor-{i}{j}", "kind": "floor", "position": r([x, y_top - 0.1, z])}
+            for i, x in enumerate(BAYS_X) for j, z in enumerate(ROWS_Z) if (i, j) not in skip]
+
+
+def big_walls(base, tag, front, east_window):
+    """Back wall, front wall (with the door in bay 2, or windows in the middle bays) and both sides."""
+    y = base + H / 2
+    out = [{"id": f"{tag}back-{i}", "kind": "wall", "position": r([x, y, -BIG_Z])} for i, x in enumerate(BAYS_X)]
+    if front == "door":
+        out += [{"id": f"{tag}front-{i}", "kind": "wall", "position": r([x, y, BIG_Z])} for i, x in enumerate(BAYS_X) if i != 2]
+        out += [
+            {"id": f"{tag}jamb-left", "kind": "jamb", "position": r([BAYS_X[2] - 0.75, y, BIG_Z])},
+            {"id": f"{tag}jamb-right", "kind": "jamb", "position": r([BAYS_X[2] + 0.75, y, BIG_Z])},
+            {"id": f"{tag}lintel", "kind": "lintel", "position": r([BAYS_X[2], base + H - 0.25, BIG_Z])},
+        ]
+    else:
+        out += [{"id": f"{tag}front-{i}", "kind": "wall", "position": r([x, y, BIG_Z])} for i, x in enumerate(BAYS_X) if i in (0, 3)]
+        for i in (1, 2):
+            out += [
+                {"id": f"{tag}front-sill-{i}", "kind": "front-sill", "position": r([BAYS_X[i], base + 0.45, BIG_Z])},
+                {"id": f"{tag}front-head-{i}", "kind": "front-head", "position": r([BAYS_X[i], base + H - 0.3, BIG_Z])},
+            ]
+    for name, x, window in (("west", -BIG_X, False), ("east", BIG_X, east_window)):
+        for j, z in enumerate(SIDES_Z):
+            if window and j == 1:
+                out += [
+                    {"id": f"{tag}{name}-sill", "kind": "sill", "position": r([x, base + 0.45, z]), "rotation": [0, 90, 0]},
+                    {"id": f"{tag}{name}-head", "kind": "head", "position": r([x, base + H - 0.3, z]), "rotation": [0, 90, 0]},
+                ]
+            else:
+                out.append({"id": f"{tag}{name}-{j}", "kind": "side", "position": r([x, y, z]), "rotation": [0, 90, 0]})
+    return out
+
+
+def big_roof(eave):
+    a = math.radians(ROOF_ANGLE)
+    half = BIG_ROOF_SLOPE * math.cos(a)
+    rise = BIG_ROOF_SLOPE * math.sin(a)
+    y = eave + rise / 2 + (ROOF_T / 2) / math.cos(a)
+    xs = [BIG_ROOF_W * (i - 1.5) for i in range(4)]
+    out = []
+    for i, x in enumerate(xs):
+        out.append({"id": f"roof-back-{i}", "kind": "roof", "position": r([x, y, -half / 2]), "rotation": [-ROOF_ANGLE, 0, 0]})
+        out.append({"id": f"roof-front-{i}", "kind": "roof", "position": r([x, y, half / 2]), "rotation": [ROOF_ANGLE, 0, 0]})
+    out.append({"id": "ridge", "kind": "ridge", "position": r([0, eave + rise + 0.1, 0])})
+    return out
+
+
+# Steps rise from the ground floor (0.2) to the upper floor; the last rise is onto the floor itself.
+stair_rise = (UPPER_FLOOR - 0.2) / STEPS_UP
+two_stairs = [{"id": f"step-{k}", "kind": "step",
+               "position": r([STAIR_X, 0.2 + stair_rise * k - 0.1, STAIR_TOP_Z + STEP_DEPTH * (STEPS_UP - 1 - k + 0.5)])}
+              for k in range(1, STEPS_UP)]
 two_slots = (
-    floor_slots(0.2, "g-") + back_wall(0.2, "g-") + front_with_door(0.2, "g-") + side(0.2, "g-", -1, True) + side(0.2, "g-", 1, False)
-    + [{"id": f"beam-{i}", "kind": "beam", "position": r([0, UP + BEAM_H / 2, z])} for i, z in enumerate([-1.25, 1.25])]
+    big_floor(0.2, "g-") + big_walls(0.2, "g-", "door", True)
+    # The beams stop short of the stairwell.
+    + [{"id": f"beam-{i}", "kind": "beam", "position": r([BIG_W / 2 - 0.1 - 3.15, UP + BEAM_H / 2, z])} for i, z in enumerate([-1.25, 1.25])]
     + two_stairs
-    + floor_slots(UPPER_FLOOR, "u-") + back_wall(UPPER_FLOOR, "u-") + front_with_door(UPPER_FLOOR, "u-")
-    + side(UPPER_FLOOR, "u-", -1, False) + side(UPPER_FLOOR, "u-", 1, False)
-    + house_roof(UPPER_FLOOR + H)
+    + big_floor(UPPER_FLOOR, "u-", STAIRWELL) + big_walls(UPPER_FLOOR, "u-", "windows", True)
+    + big_roof(UPPER_FLOOR + H)
 )
 two = {
     "name": "Two-Storey House",
-    "description": "Two floors: the upper floor sits on two heavy steel beams. Build the staircase up the front first, then carry everything else up it.",
+    "description": "A bigger house over two floors. The upper floor sits on two heavy steel beams, and the stairs up go inside along the left wall.",
     "kinds": two_kinds,
     "slots": two_slots,
-    "pieces": yard(two_kinds, two_slots, 7, -14, 14, prefix=LABELS),
-    "spawn": [1.5, 0, 7],
+    "pieces": yard(two_kinds, two_slots, 7.5, -16, 16, prefix=LABELS),
+    "spawn": [1.5, 0, 8],
     "terrain": [],
 }
 dump("src/levels/twoStoreyHouse.json", two)

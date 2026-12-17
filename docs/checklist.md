@@ -104,7 +104,7 @@ Progress tracker, grouped by area. Checked items are done and committed. Design 
 - [x] Garden shed (11 parts: split floor, doorway with lintel, pitched roof on a heavy ridge beam)
 - [x] Bus stop (10 parts: heavy concrete base, glass panels, posts, roof, bench, sign; on a pavement by a road)
 - [x] Small house (28 parts: door, windows, pitched roof, ridge beam)
-- [x] Two-storey house (59 parts: upper floor on heavy beams, a staircase to build up the front to an upstairs door)
+- [x] Two-storey house (78 parts, 8 x 7.5 m: upper floor on heavy beams, stairs to build inside along the west wall up through a stairwell)
 - [x] Watchtower (81 parts: three storeys of posts, decks and braces, lookout, roof and flag; three flights of stairs to build)
 - [x] Office block (footings, two-storey steel frame with heavy main beams, precast slabs, glass front, cladding, sign, roof air-con; stairs to build)
 
