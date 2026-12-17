@@ -15,6 +15,14 @@ The game opens on the main menu: **Host** goes to the game setup (Level, Round a
 
 To try multiplayer on your own machine, open the game in two browser tabs: host in one, join with the code in the other. Friends on other machines need to reach the page you're serving (e.g. `npm run dev -- --host` on the same network).
 
+## Playing online
+
+Every push to `master` is tested, built and published to GitHub Pages by `.github/workflows/pages.yml`, at
+https://seth-harlaar.github.io/construction-bros/. One-time setup: in the repo's **Settings → Pages**, set
+**Source** to **GitHub Actions**. Players only need that link (or an invite link from a lobby) and a desktop
+browser. Room codes go through the free public PeerJS server; players on very strict networks may need a TURN
+relay, which isn't set up yet.
+
 ## Controls
 
 | Action | Input |
