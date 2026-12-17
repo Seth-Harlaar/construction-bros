@@ -380,20 +380,45 @@ dump("src/levels/watchtower.json", tower)
 for d in (small, two, tower):
     print(d["name"], len(d["slots"]), "parts,", sum(1 for s in d["slots"] if d["kinds"][s["kind"]]["weight"] == "heavy"), "heavy,", len(d["terrain"]), "terrain blocks")
 
-# ---- Office Block: two-storey steel frame on a 3 x 2 bay grid (3 m bays) ----
-GRID_X = [-4.5, -1.5, 1.5, 4.5]
-GRID_Z = [-3, 0, 3]
+# ---- Office Block: two-storey steel frame, 6 x 4 bays of 3 m (18 x 12 m), stairs inside ----
+GRID_X = [-9 + 3 * i for i in range(7)]
+GRID_Z = [-6 + 3 * i for i in range(5)]
 FOOTING = 0.3
 COLUMN = 2.6
 BEAM = 0.3
 SLAB = 0.2
-CLAD_Z = 3.2  # front and back cladding planes, just outside the columns
-CLAD_X = 4.7
+CLAD_Z = GRID_Z[-1] + 0.2  # front and back cladding planes, just outside the columns
+CLAD_X = GRID_X[-1] + 0.2
 levels_y = []  # floor tops: first floor and roof
 y = FOOTING
 for storey in range(2):
     y += COLUMN + BEAM + SLAB
     levels_y.append(round(y, 3))  # 3.4, 6.5
+bays_x = [(GRID_X[i] + GRID_X[i + 1]) / 2 for i in range(len(GRID_X) - 1)]
+bays_z = [(GRID_Z[i] + GRID_Z[i + 1]) / 2 for i in range(len(GRID_Z) - 1)]
+
+# Stairs: two flights 2.4 m wide, side by side in the two west bays, both climbing towards -z and
+# arriving at the floor edge at z = 0. Flight 1 (lane A, west bay) goes from the ground to the first floor; flight 2
+# (lane B, next bay) from the first floor to the roof. The slabs over each flight are left out, and so
+# are the beams that would be at head height over them.
+OFFICE_STAIR_W = 2.4
+LANE_A = -8.8 + OFFICE_STAIR_W / 2  # clear of the west columns and the x = -6 column line
+LANE_B = -5.6 + OFFICE_STAIR_W / 2  # clear of the x = -6 and x = -3 column lines
+# A little short of the main beam under the floor edge at z = 0.
+STAIR_END_Z = 0.25
+FIRST_HOLES = {(0, 2), (0, 3)}  # (bay x, bay z) of first-floor slabs over flight 1
+ROOF_HOLES = {(1, 2), (1, 3)}  # roof slabs over flight 2
+FIRST_MISSING_BEAMS = {(0, 3)}  # (bay x, grid z) of first-floor beams over flight 1
+ROOF_MISSING_BEAMS = {(1, 3)}
+
+
+def flight(lane_x, bottom, top, rises, tag):
+    rise = (top - bottom) / rises
+    # The last rise is onto the floor at the top, so there's one step fewer than rises.
+    return [{"id": f"{tag}-step-{k}", "kind": "step",
+             "position": r([lane_x, bottom + rise * k - 0.1, STAIR_END_Z + STEP_DEPTH * (rises - k - 0.5)])}
+            for k in range(1, rises)]
+
 
 office_kinds = {
     "footing": {"size": [0.8, FOOTING, 0.8], "weight": "medium", "color": "#9b9b94"},
@@ -404,28 +429,27 @@ office_kinds = {
     "glazing": {"size": [2.5, 2.5, 0.08], "weight": "light", "color": "#8fc7de"},
     "cladding": {"size": [2.5, 2.5, 0.1], "weight": "light", "color": "#c9ccd1"},
     "air-con": {"size": [1.6, 1.0, 1.2], "weight": "heavy", "color": "#d8dadc"},
-    "sign": {"size": [3, 0.8, 0.1], "weight": "light", "color": "#f2b134"},
-    "step": {"size": [STAIR_WIDTH, 0.2, STEP_DEPTH], "weight": "light", "color": "#9b9b94"},
-    "walkway": {"size": [STAIR_WIDTH, 0.2, 6], "weight": "medium", "color": "#8f8f88"},
-    "landing": {"size": [STAIR_WIDTH * 2, 0.2, 1.4], "weight": "medium", "color": "#8f8f88"},
+    "sign": {"size": [4, 0.8, 0.1], "weight": "light", "color": "#f2b134"},
+    "step": {"size": [OFFICE_STAIR_W, 0.2, STEP_DEPTH], "weight": "light", "color": "#9b9b94"},
 }
-office_slots = [{"id": f"footing-{i}{j}", "kind": "footing", "position": r([x, FOOTING / 2, z])}
+office_slots = [{"id": f"footing-{i}-{j}", "kind": "footing", "position": r([x, FOOTING / 2, z])}
                 for i, x in enumerate(GRID_X) for j, z in enumerate(GRID_Z)]
-bays_x = [(GRID_X[i] + GRID_X[i + 1]) / 2 for i in range(3)]
-bays_z = [(GRID_Z[i] + GRID_Z[i + 1]) / 2 for i in range(2)]
 base = FOOTING
 for s in range(2):
     tag = "g" if s == 0 else "u"
+    holes = FIRST_HOLES if s == 0 else ROOF_HOLES
+    missing = FIRST_MISSING_BEAMS if s == 0 else ROOF_MISSING_BEAMS
     col_mid = base + COLUMN / 2
-    office_slots += [{"id": f"{tag}-column-{i}{j}", "kind": "column", "position": r([x, col_mid, z])}
+    office_slots += [{"id": f"{tag}-column-{i}-{j}", "kind": "column", "position": r([x, col_mid, z])}
                      for i, x in enumerate(GRID_X) for j, z in enumerate(GRID_Z)]
     beam_y = base + COLUMN + BEAM / 2
     for j, z in enumerate(GRID_Z):
         kind = "main-beam" if z == 0 else "beam"
-        office_slots += [{"id": f"{tag}-beam-{i}{j}", "kind": kind, "position": r([x, beam_y, z])} for i, x in enumerate(bays_x)]
+        office_slots += [{"id": f"{tag}-beam-{i}-{j}", "kind": kind, "position": r([x, beam_y, z])}
+                         for i, x in enumerate(bays_x) if (i, j) not in missing]
     slab_y = base + COLUMN + BEAM + SLAB / 2
-    office_slots += [{"id": f"{tag}-slab-{i}{j}", "kind": "slab", "position": r([x, slab_y, z])}
-                     for i, x in enumerate(bays_x) for j, z in enumerate(bays_z)]
+    office_slots += [{"id": f"{tag}-slab-{i}-{j}", "kind": "slab", "position": r([x, slab_y, z])}
+                     for i, x in enumerate(bays_x) for j, z in enumerate(bays_z) if (i, j) not in holes]
     # Walls: glass across the front, cladding round the back and sides.
     wall_y = base + 0.05 + 2.5 / 2
     office_slots += [{"id": f"{tag}-glazing-{i}", "kind": "glazing", "position": r([x, wall_y, CLAD_Z])} for i, x in enumerate(bays_x)]
@@ -434,21 +458,21 @@ for s in range(2):
         office_slots += [{"id": f"{tag}-{side}-{j}", "kind": "cladding", "position": r([x, wall_y, z]), "rotation": [0, 90, 0]}
                          for j, z in enumerate(bays_z)]
     base = levels_y[s]
+office_slots += flight(LANE_A, 0, levels_y[0], 14, "a") + flight(LANE_B, levels_y[0], levels_y[1], 13, "b")
 roof = levels_y[1]
 office_slots += [
-    {"id": "air-con", "kind": "air-con", "position": r([1.5, roof + 0.5, -1.0])},
+    {"id": "air-con", "kind": "air-con", "position": r([4.5, roof + 0.5, -3])},
     {"id": "sign", "kind": "sign", "position": r([0, roof + 0.4, CLAD_Z])},
 ]
-office_slots += stair_slots(-4.95, levels_y, -3, 3)
 OFFICE_LABELS = {"footing": "FT", "column": "C", "beam": "B", "main-beam": "MB", "slab": "SL", "glazing": "G",
-                 "cladding": "CL", "air-con": "AC", "sign": "SG", "step": "ST", "walkway": "WK", "landing": "LD"}
+                 "cladding": "CL", "air-con": "AC", "sign": "SG", "step": "ST"}
 office = {
     "name": "Office Block",
-    "description": "A commercial job: footings, a two-storey steel frame with heavy main beams, precast floor slabs, a glass front, cladding, a sign, and an air-con unit for the roof. Build the stairs to get up there.",
+    "description": "A commercial job, 18 x 12 m: footings, a two-storey steel frame with heavy main beams, precast floor slabs, a glass front, cladding, a sign and an air-con unit for the roof. The stairs go inside.",
     "kinds": office_kinds,
     "slots": office_slots,
-    "pieces": yard(office_kinds, office_slots, 7.5, -20, 20, prefix=OFFICE_LABELS),
-    "spawn": [1, 0, 7.5],
+    "pieces": yard(office_kinds, office_slots, 12, -32, 32, prefix=OFFICE_LABELS),
+    "spawn": [0, 0, 10],
     "terrain": [],
 }
 dump("src/levels/officeBlock.json", office)

@@ -106,7 +106,7 @@ Progress tracker, grouped by area. Checked items are done and committed. Design 
 - [x] Small house (28 parts: door, windows, pitched roof, ridge beam)
 - [x] Two-storey house (78 parts, 8 x 7.5 m: upper floor on heavy beams, stairs to build inside along the west wall up through a stairwell)
 - [x] Watchtower (81 parts: three storeys of posts, decks and braces, lookout, roof and flag; three flights of stairs to build)
-- [x] Office block (footings, two-storey steel frame with heavy main beams, precast slabs, glass front, cladding, sign, roof air-con; stairs to build)
+- [x] Office block (274 parts, 18 x 12 m: footings, two-storey steel frame with heavy main beams, precast slabs, glass front, cladding, sign, roof air-con; two 2.4 m-wide flights of stairs inside)
 
 ## World & Art
 - [x] Terrain blocks in the level format (ramps, steps, ledges)
