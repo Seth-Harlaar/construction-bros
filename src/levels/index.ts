@@ -1,6 +1,7 @@
 import type { LevelData } from "../game/level";
 import busStopJson from "./busStop.json";
 import gardenShedJson from "./gardenShed.json";
+import officeBlockJson from "./officeBlock.json";
 import sandboxJson from "./sandbox.json";
 import smallHouseJson from "./smallHouse.json";
 import twoStoreyHouseJson from "./twoStoreyHouse.json";
@@ -13,6 +14,7 @@ export const busStop = busStopJson as unknown as LevelData;
 export const smallHouse = smallHouseJson as unknown as LevelData;
 export const twoStoreyHouse = twoStoreyHouseJson as unknown as LevelData;
 export const watchtower = watchtowerJson as unknown as LevelData;
+export const officeBlock = officeBlockJson as unknown as LevelData;
 
 export interface LevelEntry {
   id: string;
@@ -29,4 +31,5 @@ export const LEVELS: LevelEntry[] = [
   { id: "small-house", data: smallHouse },
   { id: "two-storey-house", data: twoStoreyHouse },
   { id: "watchtower", data: watchtower },
+  { id: "office-block", data: officeBlock },
 ];

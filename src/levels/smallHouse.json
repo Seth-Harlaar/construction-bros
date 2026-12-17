@@ -1,6 +1,6 @@
 {
   "name": "Small House",
-  "description": "A one-room house with a front door, two windows and a pitched roof. The roof goes on from the scaffold, and the ridge beam takes three.",
+  "description": "A one-room house with a front door, two windows and a pitched roof. The ridge beam takes three.",
   "ghosts": true,
   "kinds": {
     "floor": {"size": [2, 0.2, 2.5], "weight": "light", "color": "#b39b7a"},
@@ -76,17 +76,5 @@
     {"id": "front-step", "kind": "step", "position": [0, 0.1, 3.2]}
   ],
   "terrain": [
-    {"size": [1.2, 0.236, 0.4], "position": [-4.05, 0.118, 7.2], "color": "#a9afb5"},
-    {"size": [1.2, 0.473, 0.4], "position": [-4.05, 0.236, 6.8], "color": "#a9afb5"},
-    {"size": [1.2, 0.709, 0.4], "position": [-4.05, 0.355, 6.4], "color": "#a9afb5"},
-    {"size": [1.2, 0.945, 0.4], "position": [-4.05, 0.473, 6.0], "color": "#a9afb5"},
-    {"size": [1.2, 1.182, 0.4], "position": [-4.05, 0.591, 5.6], "color": "#a9afb5"},
-    {"size": [1.2, 1.418, 0.4], "position": [-4.05, 0.709, 5.2], "color": "#a9afb5"},
-    {"size": [1.2, 1.655, 0.4], "position": [-4.05, 0.827, 4.8], "color": "#a9afb5"},
-    {"size": [1.2, 1.891, 0.4], "position": [-4.05, 0.945, 4.4], "color": "#a9afb5"},
-    {"size": [1.2, 2.127, 0.4], "position": [-4.05, 1.064, 4.0], "color": "#a9afb5"},
-    {"size": [1.2, 2.364, 0.4], "position": [-4.05, 1.182, 3.6], "color": "#a9afb5"},
-    {"size": [1.2, 2.6, 0.4], "position": [-4.05, 1.3, 3.2], "color": "#a9afb5"},
-    {"size": [1.2, 0.2, 6], "position": [-4.05, 2.5, 0.0], "color": "#9aa0a6"}
   ]
 }
