@@ -75,7 +75,9 @@ Progress tracker, grouped by area. Checked items are done and committed. Design 
 - [x] Round tab: time limit (5–30 min or none), drawing sets (saved, used once drawings exist)
 - [x] Crew tab: name and crew size (any number, no cap; used once multiplayer exists), character pick with a 3D idle preview
 - [x] Setup remembered between visits
-- [ ] Lobby: host creates a room, players join, pick hard hat colour
+- [x] Lobby: room code + copy buttons + invite link, player list, host starts / changes settings / closes room
+- [x] Join screen: code, name, character
+- [ ] Pick hard hat colour
 - [ ] Briefing phase before the timer starts
 - [x] Round timer: clock in the HUD (red under 30 s); at zero the world freezes and shows % done, with a way back to the menu
 - [ ] "Call Inspector" to end early
@@ -84,13 +86,17 @@ Progress tracker, grouped by area. Checked items are done and committed. Design 
 - [ ] Results screen, then next level
 
 ## Multiplayer
-- [ ] Host and join by room code (PeerJS over WebRTC)
-- [ ] Clients send inputs; host runs physics
-- [ ] Host sends snapshots (~20 Hz) of awake bodies and ragdoll parts
-- [ ] Clients interpolate between snapshots
-- [ ] Reliable channel for events (snap, lock, round state)
+- [x] Host and join by room code (PeerJS over WebRTC), plus `?join=CODE` invite links
+- [x] Clients send inputs; host runs physics
+- [x] Host sends snapshots (~20 Hz) of every ragdoll part and piece, with piece states, aims and holds
+- [x] Clients interpolate between snapshots (100 ms behind)
+- [x] Reliable channel for lobby and round messages (piece states ride in the snapshots)
+- [x] Host can start over / go back to the lobby for everyone; joiners follow
+- [x] Name tags over other players
+- [ ] Client-side prediction of your own body (if joiner lag feels bad)
 - [ ] Late join with a full snapshot
-- [ ] Handle players leaving (drop what they're holding)
+- [x] Handle players leaving (their ragdoll and holds are removed)
+- [ ] Host leaving ends the game for everyone (no host migration)
 - [ ] TURN relay for players who can't connect directly
 
 ## Levels

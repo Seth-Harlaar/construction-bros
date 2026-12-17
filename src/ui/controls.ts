@@ -10,33 +10,49 @@ export class Controls {
   private pitch = -0.2;
   private grabLeft = false;
   private grabRight = false;
+  /** Removes every listener on dispose. */
+  private readonly listening = new AbortController();
 
   constructor(private readonly canvas: HTMLElement) {
-    canvas.addEventListener("click", () => this.lock());
-    window.addEventListener("keydown", (e) => {
-      this.keys.add(e.code);
-      if (e.code === "Space" || e.code === "Tab") e.preventDefault();
-    });
-    window.addEventListener("keyup", (e) => this.keys.delete(e.code));
-    window.addEventListener("blur", () => {
-      this.keys.clear();
-      this.grabLeft = this.grabRight = false;
-    });
-    canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+    const options = { signal: this.listening.signal };
+    canvas.addEventListener("click", () => this.lock(), options);
+    window.addEventListener(
+      "keydown",
+      (e) => {
+        this.keys.add(e.code);
+        if (e.code === "Space" || e.code === "Tab") e.preventDefault();
+      },
+      options,
+    );
+    window.addEventListener("keyup", (e) => this.keys.delete(e.code), options);
+    window.addEventListener(
+      "blur",
+      () => {
+        this.keys.clear();
+        this.grabLeft = this.grabRight = false;
+      },
+      options,
+    );
+    canvas.addEventListener("contextmenu", (e) => e.preventDefault(), options);
     document.addEventListener("mousemove", (e) => {
       if (!this.locked) return;
       this.yaw -= e.movementX * MOUSE_SENSITIVITY;
       this.pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, this.pitch - e.movementY * MOUSE_SENSITIVITY));
-    });
+    }, options);
     document.addEventListener("mousedown", (e) => {
       if (!this.locked) return;
       if (e.button === 0) this.grabLeft = true;
       if (e.button === 2) this.grabRight = true;
-    });
+    }, options);
     document.addEventListener("mouseup", (e) => {
       if (e.button === 0) this.grabLeft = false;
       if (e.button === 2) this.grabRight = false;
-    });
+    }, options);
+  }
+
+  dispose(): void {
+    this.listening.abort();
+    if (this.locked) document.exitPointerLock();
   }
 
   get locked(): boolean {

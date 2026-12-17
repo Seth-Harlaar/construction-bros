@@ -29,11 +29,18 @@ export function formatClock(seconds: number): string {
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
 }
 
-/** What the buttons on the pause menu and the time's-up card do. */
-export interface HudActions {
-  resume: () => void;
-  startOver: () => void;
-  leave: () => void;
+export interface HudButton {
+  label: string;
+  action: () => void;
+  primary?: boolean;
+}
+
+/** The buttons on the pause menu and the time's-up card, which depend on whether you're the host. */
+export interface HudMenus {
+  pause: HudButton[];
+  timeUp: HudButton[];
+  /** Extra line on the time's-up card, e.g. "Waiting for the host". */
+  timeUpNote?: string;
 }
 
 /** HTML overlay: build progress, the round clock, what you're aiming at, and how to play. */
@@ -46,15 +53,17 @@ export class Hud {
   private readonly overlay: HTMLDivElement;
   private readonly timer: HTMLDivElement;
   private readonly timeUp: HTMLDivElement;
+  private readonly root: HTMLDivElement;
   private shownTimeUp = false;
 
   constructor(
     private readonly sim: Sim,
     private readonly localPlayerId: string,
     private readonly isPlaying: () => boolean,
-    private readonly actions: HudActions,
+    private readonly menus: HudMenus,
   ) {
     const root = el("div", "hud", document.body);
+    this.root = root;
     this.status = el("div", "hud-status", root);
     this.timer = el("div", "hud-timer", root);
     this.prompt = el("div", "hud-prompt", root);
@@ -75,10 +84,7 @@ export class Hud {
     const card = el("div", "hud-overlay-card", this.overlay);
     el("h1", "", card).textContent = sim.level.name;
     el("p", "", card).textContent = "Click to play · Esc brings this back. The game doesn't stop while you're here.";
-    const buttons = el("div", "hud-overlay-buttons", card);
-    this.button(buttons, "Resume", actions.resume, true);
-    this.button(buttons, "Start over", actions.startOver);
-    this.button(buttons, "Leave game", actions.leave);
+    this.buttons(card, menus.pause);
 
     this.timeUp = el("div", "hud-overlay", root);
     this.timeUp.hidden = true;
@@ -142,15 +148,21 @@ export class Hud {
     const card = el("div", "hud-overlay-card", this.timeUp);
     el("h1", "", card).textContent = "Time's up!";
     el("p", "", card).textContent = `The inspector says the ${this.sim.level.name} is ${Math.round(completion * 100)}% done.`;
-    const buttons = el("div", "hud-overlay-buttons", card);
-    this.button(buttons, "Start over", this.actions.startOver, true);
-    this.button(buttons, "Back to menu", this.actions.leave);
+    if (this.menus.timeUpNote) el("p", "hud-overlay-note", card).textContent = this.menus.timeUpNote;
+    this.buttons(card, this.menus.timeUp);
     this.timeUp.hidden = false;
   }
 
-  private button(parent: HTMLElement, label: string, action: () => void, primary = false): void {
-    const button = el("button", primary ? "menu-button primary" : "menu-button", parent);
-    button.textContent = label;
-    button.addEventListener("click", action);
+  private buttons(card: HTMLElement, buttons: HudButton[]): void {
+    const row = el("div", "hud-overlay-buttons", card);
+    for (const { label, action, primary } of buttons) {
+      const button = el("button", primary ? "menu-button primary" : "menu-button", row);
+      button.textContent = label;
+      button.addEventListener("click", action);
+    }
+  }
+
+  dispose(): void {
+    this.root.remove();
   }
 }

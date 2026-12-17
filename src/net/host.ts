@@ -45,6 +45,13 @@ export class HostSession {
     this.onChange();
   }
 
+  /** The host changed their own name or character in the setup. */
+  updateHost(name: string, character: string): void {
+    this.players[0] = { id: HOST_PLAYER_ID, name, character };
+    this.broadcastLobby();
+    this.onChange();
+  }
+
   /** Start a round for everyone in the room. Returns the round number. */
   start(): number {
     this.round++;

@@ -11,7 +11,9 @@ npm test         # headless simulation tests
 npm run build    # typecheck + production build into dist/
 ```
 
-The game opens on the main menu: **Host** goes to the game setup (Level, Round and Crew tabs: level, time limit, your character; then **Start**); **Join** doesn't do anything yet. In game, click to capture the mouse; Esc releases it and opens the pause menu (Resume, Start over, Leave game). The game doesn't stop while it's open.
+The game opens on the main menu: **Host** goes to the game setup (Level, Round and Crew tabs: level, time limit, your character; then **Start**); then **Open lobby**). The lobby shows a room code and invite link to send to friends, who use **Join** (or open the link). The host presses **Start game** when everyone's in. In game, click to capture the mouse; Esc releases it and opens the pause menu. The game doesn't stop while it's open.
+
+To try multiplayer on your own machine, open the game in two browser tabs: host in one, join with the code in the other. Friends on other machines need to reach the page you're serving (e.g. `npm run dev -- --host` on the same network).
 
 ## Controls
 

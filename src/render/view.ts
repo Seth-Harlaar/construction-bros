@@ -13,15 +13,52 @@ const LOCKED_TINT = new THREE.Color(0xb8c4d0);
 const TERRAIN_COLOR = 0xa3a29b;
 /** How quickly the camera catches up with the player (per second). Smooths out ragdoll wobble. */
 const CAMERA_FOLLOW = 12;
+/** Name tags float this far above the head. */
+const NAME_TAG_LIFT = 0.45;
+/** World height of a name tag. */
+const NAME_TAG_HEIGHT = 0.22;
+
+/** A name floating over someone's head, always facing the camera. */
+function nameTag(text: string): THREE.Sprite {
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d")!;
+  const font = "bold 40px system-ui, sans-serif";
+  ctx.font = font;
+  const width = Math.ceil(ctx.measureText(text).width) + 32;
+  canvas.width = width;
+  canvas.height = 64;
+  ctx.font = font;
+  ctx.fillStyle = "rgba(20, 30, 40, 0.6)";
+  ctx.beginPath();
+  ctx.roundRect(0, 0, width, 64, 20);
+  ctx.fill();
+  ctx.fillStyle = "#fff";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(text, width / 2, 34);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, depthWrite: false }));
+  sprite.scale.set((NAME_TAG_HEIGHT * width) / 64, NAME_TAG_HEIGHT, 1);
+  return sprite;
+}
+
+interface Person {
+  blob: BlobPerson;
+  character: RagdollCharacter | null;
+  tag: THREE.Sprite | null;
+}
 
 /** Draws the Sim. Reads state only; never changes it. */
 export class GameView {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(65, 1, 0.1, 500);
-  /** Each player is drawn as a blob until the character model has loaded, then as the model. */
-  private readonly people = new Map<string, { blob: BlobPerson; character: RagdollCharacter | null }>();
-  private characterModel: GLTF | null = null;
+  /** Each player is drawn as a blob until their character model has loaded, then as the model. */
+  private readonly people = new Map<string, Person>();
+  private readonly characterModels = new Map<string, GLTF>();
+  private readonly names = new Map<string, string>();
+  private readonly listening = new AbortController();
   private readonly pieceMeshes = new Map<string, THREE.Mesh>();
   private readonly ghostMeshes = new Map<string, THREE.Mesh>();
   /** Pieces currently flashing, with the time the flash started. */
@@ -79,7 +116,24 @@ export class GameView {
     }
 
     this.resize();
-    window.addEventListener("resize", () => this.resize());
+    window.addEventListener("resize", () => this.resize(), { signal: this.listening.signal });
+  }
+
+  /** Stop drawing and free everything on the GPU. */
+  dispose(): void {
+    this.listening.abort();
+    this.renderer.setAnimationLoop(null);
+    this.scene.traverse((object) => {
+      const mesh = object as THREE.Mesh;
+      if (!mesh.isMesh && !(object as THREE.Sprite).isSprite) return;
+      mesh.geometry?.dispose();
+      for (const material of [mesh.material].flat()) {
+        (material as THREE.MeshStandardMaterial).map?.dispose();
+        material.dispose();
+      }
+    });
+    this.renderer.dispose();
+    this.renderer.domElement.remove();
   }
 
   private resize(): void {
@@ -88,9 +142,14 @@ export class GameView {
     this.renderer.setSize(window.innerWidth, window.innerHeight);
   }
 
-  /** Swap players' blobs for the character model once it has loaded. */
-  setCharacterModel(gltf: GLTF): void {
-    this.characterModel = gltf;
+  /** Swap a player's blob for their character model once it has loaded. */
+  setCharacterModel(playerId: string, gltf: GLTF): void {
+    this.characterModels.set(playerId, gltf);
+  }
+
+  /** Names to float over other players' heads. */
+  setNames(names: Map<string, string>): void {
+    for (const [id, name] of names) this.names.set(id, name);
   }
 
   handleEvents(events: SimEvent[]): void {
@@ -123,20 +182,36 @@ export class GameView {
     }
     for (const [slotId, ghost] of this.ghostMeshes) ghost.visible = !this.sim.pieceInSlot(slotId);
 
+    for (const [id, person] of this.people) {
+      if (this.sim.players.has(id)) continue;
+      // Left the game.
+      this.scene.remove(person.blob.root);
+      if (person.character) this.scene.remove(person.character.root);
+      if (person.tag) this.scene.remove(person.tag);
+      this.people.delete(id);
+    }
     for (const player of this.sim.players.values()) {
       let person = this.people.get(player.id);
       if (!person) {
-        person = { blob: new BlobPerson(player.ragdoll, shirtColor(this.people.size)), character: null };
+        const name = this.names.get(player.id);
+        const tag = name && player.id !== this.localPlayerId ? nameTag(name) : null;
+        person = { blob: new BlobPerson(player.ragdoll, shirtColor(this.people.size)), character: null, tag };
         this.scene.add(person.blob.root);
+        if (tag) this.scene.add(tag);
         this.people.set(player.id, person);
       }
-      if (!person.character && this.characterModel) {
-        person.character = new RagdollCharacter(this.characterModel, player.ragdoll);
+      const model = this.characterModels.get(player.id);
+      if (!person.character && model) {
+        person.character = new RagdollCharacter(model, player.ragdoll);
         this.scene.add(person.character.root);
         this.scene.remove(person.blob.root);
       }
       if (person.character) person.character.update();
       else person.blob.update();
+      if (person.tag) {
+        const head = player.ragdoll.part("head").body.translation();
+        person.tag.position.set(head.x, head.y + NAME_TAG_LIFT, head.z);
+      }
     }
 
     const local = this.sim.players.get(this.localPlayerId);
