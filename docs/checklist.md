@@ -103,13 +103,15 @@ Progress tracker, grouped by area. Checked items are done and committed. Design 
 - [x] Sandbox shed (test level)
 - [x] Garden shed (11 parts: split floor, doorway with lintel, pitched roof on a heavy ridge beam)
 - [x] Bus stop (10 parts: heavy concrete base, glass panels, posts, roof, bench, sign; on a pavement by a road)
-- [ ] Small house
-- [ ] Two-storey house
-- [ ] Watchtower
+- [x] Small house (28 parts: door, windows, pitched roof, ridge beam; scaffold to roof height)
+- [x] Two-storey house (45 parts: upper floor on heavy beams, two flights of scaffold)
+- [x] Watchtower (52 parts: three storeys of posts, decks and braces, lookout, roof and flag; three flights)
 - [ ] Small office block
 
 ## World & Art
 - [x] Terrain blocks in the level format (ramps, steps, ledges)
+- [x] Scaffold stairs and walkways (generated) on the bigger levels
+- [x] Levels can set where players spawn
 - [x] Sandbox terrain course: curb, stairs, ramp, platform, 1 / 1.5 / 2 / 2.5 m climbing blocks, balance beam
 - [ ] Material yard area separate from the build site
 - [ ] Site dressing: fence, cranes, containers, trucks (Majadroid, Kenney)

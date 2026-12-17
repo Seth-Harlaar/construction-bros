@@ -58,4 +58,6 @@ export interface LevelData {
   pieces: PieceDef[];
   slots: SlotDef[];
   terrain?: TerrainBlock[];
+  /** Middle of the line players start on, side by side along x, facing -z. Default [0, 0, 6]. */
+  spawn?: Vec3;
 }

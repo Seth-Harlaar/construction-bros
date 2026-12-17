@@ -2,11 +2,17 @@ import type { LevelData } from "../game/level";
 import busStopJson from "./busStop.json";
 import gardenShedJson from "./gardenShed.json";
 import sandboxJson from "./sandbox.json";
+import smallHouseJson from "./smallHouse.json";
+import twoStoreyHouseJson from "./twoStoreyHouse.json";
+import watchtowerJson from "./watchtower.json";
 
 // JSON imports widen tuples to number[], so cast through unknown. The Sim validates piece kinds on load.
 export const sandbox = sandboxJson as unknown as LevelData;
 export const gardenShed = gardenShedJson as unknown as LevelData;
 export const busStop = busStopJson as unknown as LevelData;
+export const smallHouse = smallHouseJson as unknown as LevelData;
+export const twoStoreyHouse = twoStoreyHouseJson as unknown as LevelData;
+export const watchtower = watchtowerJson as unknown as LevelData;
 
 export interface LevelEntry {
   id: string;
@@ -20,4 +26,7 @@ export const LEVELS: LevelEntry[] = [
   { id: "sandbox", data: sandbox, test: true },
   { id: "garden-shed", data: gardenShed },
   { id: "bus-stop", data: busStop },
+  { id: "small-house", data: smallHouse },
+  { id: "two-storey-house", data: twoStoreyHouse },
+  { id: "watchtower", data: watchtower },
 ];

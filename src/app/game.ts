@@ -11,12 +11,13 @@ import { GameView } from "../render/view";
 import { Controls } from "../ui/controls";
 import { Hud, type HudMenus } from "../ui/hud";
 
-/** Players line up side by side here at the start, facing the site. */
+/** Players line up side by side here at the start, facing the site, unless the level says otherwise. */
 const SPAWN = new THREE.Vector3(0, 0, 6);
 const SPAWN_SPACING = 1.2;
 
-export function spawnPoint(index: number, count: number): THREE.Vector3 {
-  return SPAWN.clone().add(new THREE.Vector3((index - (count - 1) / 2) * SPAWN_SPACING, 0, 0));
+export function spawnPoint(level: LevelData, index: number, count: number): THREE.Vector3 {
+  const middle = level.spawn ? new THREE.Vector3(...level.spawn) : SPAWN.clone();
+  return middle.add(new THREE.Vector3((index - (count - 1) / 2) * SPAWN_SPACING, 0, 0));
 }
 
 export interface GameConfig {
@@ -68,7 +69,7 @@ export class Game {
   ) {
     const { players, localId } = config;
     this.sim = new Sim(config.level, { timeLimit: config.timeLimit });
-    players.forEach((p, i) => this.sim.addPlayer(p.id, spawnPoint(i, players.length)));
+    players.forEach((p, i) => this.sim.addPlayer(p.id, spawnPoint(config.level, i, players.length)));
     if (role.role === "client") this.predictor = new Predictor(this.sim, localId);
 
     this.crosshair = document.createElement("div");
