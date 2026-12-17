@@ -129,6 +129,7 @@ Progress tracker, grouped by area. Checked items are done and committed. Design 
 - [x] Mouse look with pointer lock
 - [x] HUD: progress, aim prompts, lock progress bar, controls help, click-to-play
 - [x] Update HUD and help for two-handed grabbing
+- [x] Looking at an empty slot's ghost up close (4 m) says what piece it needs, which loose ones fit, and how many people; the ghost lights up
 - [x] Esc menu: Resume, Start over (same setup, skips the menu), Leave game (game keeps running behind it)
 - [ ] Ping a location
 - [ ] Emotes / shouts (1–4)

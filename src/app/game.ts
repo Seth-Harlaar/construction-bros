@@ -79,7 +79,7 @@ export class Game {
     this.view = new GameView(document.getElementById("app")!, this.sim, localId);
     this.view.setNames(new Map(players.map((p) => [p.id, p.name])));
     this.controls = new Controls(this.view.renderer.domElement);
-    this.hud = new Hud(this.sim, localId, () => this.controls.locked, config.menus(this));
+    this.hud = new Hud(this.sim, localId, () => this.controls.locked, config.menus(this), () => this.view.aimedSlotId);
     this.loadCharacters(players);
 
     // Fixed-step simulation, drawn as fast as the browser allows.

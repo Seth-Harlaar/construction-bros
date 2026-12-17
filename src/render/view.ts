@@ -13,6 +13,11 @@ const LOCKED_TINT = new THREE.Color(0xb8c4d0);
 const TERRAIN_COLOR = 0xa3a29b;
 /** How quickly the camera catches up with the player (per second). Smooths out ragdoll wobble. */
 const CAMERA_FOLLOW = 12;
+/** Empty slots only say what they need when the player is about this close (m). */
+export const GHOST_HINT_REACH = 4;
+const GHOST_OPACITY = 0.18;
+const GHOST_AIMED_OPACITY = 0.4;
+
 /** Name tags float this far above the head. */
 const NAME_TAG_LIFT = 0.45;
 /** World height of a name tag. */
@@ -65,6 +70,9 @@ export class GameView {
   private readonly flashes = new Map<string, { start: number; color: THREE.Color }>();
   private readonly clock = new THREE.Clock();
   private cameraFocus: THREE.Vector3 | null = null;
+  private readonly raycaster = new THREE.Raycaster();
+  /** The empty slot under the crosshair and near the player, worked out each frame. */
+  aimedSlotId: string | null = null;
 
   constructor(container: HTMLElement, private readonly sim: Sim, private readonly localPlayerId: string) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -224,6 +232,36 @@ export class GameView {
       this.camera.lookAt(pose.position.clone().add(pose.direction));
     }
 
+    this.updateAimedSlot();
     this.renderer.render(this.scene, this.camera);
+  }
+
+  /** Find the nearby empty slot under the crosshair, if any, and light up its ghost. */
+  private updateAimedSlot(): void {
+    let aimed: string | null = null;
+    const local = this.sim.players.get(this.localPlayerId);
+    if (local) {
+      const origin = this.camera.position;
+      const direction = this.camera.getWorldDirection(new THREE.Vector3());
+      this.raycaster.set(origin, direction);
+      this.raycaster.far = 30;
+      const visible = [...this.ghostMeshes.values()].filter((g) => g.visible);
+      const hit = this.raycaster.intersectObjects(visible, false)[0];
+      if (hit) {
+        // Not through walls: nothing solid may be in front of the ghost.
+        const blocked = this.sim.rayDistance(origin, direction, hit.distance, this.localPlayerId);
+        const chest = local.ragdoll.part("chest").body.translation();
+        const near = hit.point.distanceTo(new THREE.Vector3(chest.x, chest.y, chest.z)) <= GHOST_HINT_REACH;
+        if (blocked === null && near) {
+          for (const [slotId, ghost] of this.ghostMeshes) if (ghost === hit.object) aimed = slotId;
+        }
+      }
+    }
+    if (aimed !== this.aimedSlotId) {
+      for (const [slotId, ghost] of this.ghostMeshes) {
+        (ghost.material as THREE.MeshBasicMaterial).opacity = slotId === aimed ? GHOST_AIMED_OPACITY : GHOST_OPACITY;
+      }
+      this.aimedSlotId = aimed;
+    }
   }
 }

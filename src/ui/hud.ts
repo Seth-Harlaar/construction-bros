@@ -1,8 +1,11 @@
 import { WEIGHT_MASS, type WeightClass } from "../game/level";
+import type { Piece } from "../game/piece";
 import type { Sim } from "../game/sim";
 import { HAND_STRENGTH } from "../physics/ragdoll";
 
 const GRAVITY = 9.81;
+/** Most piece labels listed in an empty slot's hint. */
+const MAX_LABELS = 5;
 /** The clock turns red with this many seconds left. */
 const LOW_TIME = 30;
 
@@ -61,6 +64,8 @@ export class Hud {
     private readonly localPlayerId: string,
     private readonly isPlaying: () => boolean,
     private readonly menus: HudMenus,
+    /** The empty slot the player is looking at up close, if any (from the 3D view). */
+    private readonly aimedSlot: () => string | null = () => null,
   ) {
     const root = el("div", "hud", document.body);
     this.root = root;
@@ -111,6 +116,13 @@ export class Hud {
 
     const player = this.sim.players.get(this.localPlayerId);
     const held = player ? this.sim.heldBy(player) : [];
+    const slotId = player && !player.aim ? this.aimedSlot() : null;
+    if (slotId) {
+      this.prompt.hidden = false;
+      this.bar.hidden = true;
+      setText(this.promptText, this.slotHint(slotId, held));
+      return;
+    }
     const piece = player?.aim?.piece ?? held[0];
     if (!player || !piece) {
       this.prompt.hidden = true;
@@ -136,6 +148,23 @@ export class Hud {
     this.bar.hidden = !working;
     this.bar.classList.toggle("unlock", piece.state === "locked");
     this.barFill.style.width = `${Math.min(1, piece.progress) * 100}%`;
+  }
+
+  /** What an empty slot needs: the kind of piece, which loose ones would do, and how many people. */
+  private slotHint(slotId: string, held: Piece[]): string {
+    const kindId = this.sim.slots.get(slotId)!.kind;
+    const kind = this.sim.level.kinds[kindId];
+    const name = kindId.replace(/-/g, " ");
+    if (held.some((p) => p.def.kind === kindId)) return `Empty slot · needs a ${name} — the one you're holding fits`;
+    const loose = [...this.sim.pieces.values()]
+      .filter((p) => p.def.kind === kindId && p.state === "loose")
+      .map((p) => p.def.label)
+      .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    const which = loose.length === 0 ? "none left lying around" : loose.length > MAX_LABELS ? `${loose.slice(0, MAX_LABELS).join(", ")}…` : loose.join(", ");
+    const needed = carriersNeeded(kind.weight);
+    const people = needed > 1 ? ` · ${needed} people` : "";
+    const holding = held.length ? " · not what you're holding" : "";
+    return `Empty slot · needs a ${name} (${which})${people}${holding}`;
   }
 
   /** Round over: show how far the building got and let go of the mouse so the button can be clicked. */

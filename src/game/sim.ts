@@ -454,6 +454,14 @@ export class Sim {
     }
   }
 
+  /** How far a ray goes before hitting anything solid (other than this player's own body), or null. */
+  rayDistance(origin: THREE.Vector3, direction: THREE.Vector3, maxDistance: number, playerId: string): number | null {
+    const ragdoll = this.players.get(playerId)?.ragdoll;
+    const ray = new RAPIER.Ray(origin, direction);
+    const hit = this.world.castRay(ray, maxDistance, true, undefined, undefined, undefined, undefined, (c) => !ragdoll?.owns(c));
+    return hit ? hit.timeOfImpact : null;
+  }
+
   /** Cast the player's camera ray: what's under the crosshair, and the piece there if it's within reach. */
   private updateAim(player: SimPlayer): void {
     const { input, ragdoll } = player;
