@@ -6,10 +6,6 @@ Edit the numbers here rather than the JSON, then re-run and check `npm test` (ev
 import json, math, os, sys
 os.chdir(sys.argv[1])
 
-STEP_RISE = 0.24
-LANE = 1.2
-SCAFFOLD_COLOR = "#9aa0a6"
-STEP_COLOR = "#a9afb5"
 
 
 def r(v):
@@ -33,53 +29,13 @@ def dump(path, d):
     open(path, "w", encoding="utf8", newline="\n").write("\n".join(lines) + "\n")
 
 
-def scaffold(x_inner, levels, z_min, z_max):
-    """
-    Stairs and walkways on the -x side of a building, running along z from z_min to z_max.
-    Lane 0 (next to the building) has a walkway at every level; flight 0 climbs to the first level from
-    the +z end; each later flight has its own lane further out and switches back, with a landing at its
-    top that spans the lanes and joins that level's walkway.
-    """
-    out = []
-    lane_x = lambda i: x_inner - LANE * (i + 0.5)
-    n = len(levels)
-    length = z_max - z_min
-    # Flight 0: solid steps from the ground up to the first level, climbing towards -z into the walkway.
-    steps = math.ceil(levels[0] / STEP_RISE)
-    rise = levels[0] / steps
-    depth = 0.4
-    for k in range(1, steps + 1):
-        top = rise * k
-        z = z_max + depth * (steps - k + 0.5)
-        out.append({"size": r([LANE, top, depth]), "position": r([lane_x(0), top / 2, z]), "color": STEP_COLOR})
-    for i, h in enumerate(levels):
-        out.append({"size": r([LANE, 0.2, length]), "position": r([lane_x(0), h - 0.1, (z_min + z_max) / 2]), "color": SCAFFOLD_COLOR})
-    for i in range(1, n):
-        lo, hi = levels[i - 1], levels[i]
-        steps = math.ceil((hi - lo) / STEP_RISE)
-        rise = (hi - lo) / steps
-        depth = length / steps
-        up_positive = i % 2 == 1
-        for k in range(1, steps + 1):
-            top = lo + rise * k
-            z = z_min + depth * (k - 0.5) if up_positive else z_max - depth * (k - 0.5)
-            out.append({"size": r([LANE, 0.2, depth]), "position": r([lane_x(i), top - 0.1, z]), "color": STEP_COLOR})
-        # Landing at the top of this flight, across this lane and the walkway (and the next flight's lane).
-        lanes = min(i + 2, n)
-        width = LANE * lanes
-        cx = x_inner - width / 2
-        z = z_max + 0.7 if up_positive else z_min - 0.7
-        out.append({"size": r([width, 0.2, 1.4]), "position": r([cx, hi - 0.1, z]), "color": SCAFFOLD_COLOR})
-    return out
-
-
 STEP_DEPTH = 0.4
 STAIR_WIDTH = 1.2
 
 
 def stair_slots(x_inner, levels, z_min, z_max):
     """
-    Stairs to build, laid out like scaffold(): a flight up to the first level from the +z end, a walkway
+    Stairs to build on the -x side of a building, running along z: a flight up to the first level from the +z end, a walkway
     beside the building at each level, and switchback flights in lanes further out with landings.
     Steps are all one kind (STAIR_WIDTH x 0.2 x STEP_DEPTH), so flights get as many as their length needs.
     """
@@ -314,7 +270,7 @@ for s in range(3):
     for face, z in (("n", -1.95), ("s", 1.95)):
         tw_slots.append({"id": f"brace-{s}-{face}", "kind": "brace", "position": r([0, mid, z]), "rotation": r([0, 0, sign * brace_angle])})
 lookout = decks[2]
-# Rails on three sides; the west side is open to the scaffold.
+# Rails on three sides; the west side is open to the stairs.
 tw_slots += [
     {"id": "rail-n", "kind": "rail", "position": r([0, lookout + 0.5, -2.0])},
     {"id": "rail-s", "kind": "rail", "position": r([0, lookout + 0.5, 2.0])},
@@ -375,6 +331,9 @@ office_kinds = {
     "cladding": {"size": [2.5, 2.5, 0.1], "weight": "light", "color": "#c9ccd1"},
     "air-con": {"size": [1.6, 1.0, 1.2], "weight": "heavy", "color": "#d8dadc"},
     "sign": {"size": [3, 0.8, 0.1], "weight": "light", "color": "#f2b134"},
+    "step": {"size": [STAIR_WIDTH, 0.2, STEP_DEPTH], "weight": "light", "color": "#9b9b94"},
+    "walkway": {"size": [STAIR_WIDTH, 0.2, 6], "weight": "medium", "color": "#8f8f88"},
+    "landing": {"size": [STAIR_WIDTH * 2, 0.2, 1.4], "weight": "medium", "color": "#8f8f88"},
 }
 office_slots = [{"id": f"footing-{i}{j}", "kind": "footing", "position": r([x, FOOTING / 2, z])}
                 for i, x in enumerate(GRID_X) for j, z in enumerate(GRID_Z)]
@@ -406,16 +365,17 @@ office_slots += [
     {"id": "air-con", "kind": "air-con", "position": r([1.5, roof + 0.5, -1.0])},
     {"id": "sign", "kind": "sign", "position": r([0, roof + 0.4, CLAD_Z])},
 ]
+office_slots += stair_slots(-4.95, levels_y, -3, 3)
 OFFICE_LABELS = {"footing": "FT", "column": "C", "beam": "B", "main-beam": "MB", "slab": "SL", "glazing": "G",
-                 "cladding": "CL", "air-con": "AC", "sign": "SG"}
+                 "cladding": "CL", "air-con": "AC", "sign": "SG", "step": "ST", "walkway": "WK", "landing": "LD"}
 office = {
     "name": "Office Block",
-    "description": "A commercial job: footings, a two-storey steel frame with heavy main beams, precast floor slabs, a glass front, cladding, a sign, and an air-con unit for the roof.",
+    "description": "A commercial job: footings, a two-storey steel frame with heavy main beams, precast floor slabs, a glass front, cladding, a sign, and an air-con unit for the roof. Build the stairs to get up there.",
     "kinds": office_kinds,
     "slots": office_slots,
     "pieces": yard(office_kinds, office_slots, 7.5, -20, 20, prefix=OFFICE_LABELS),
     "spawn": [1, 0, 7.5],
-    "terrain": scaffold(-4.95, levels_y, -3, 3),
+    "terrain": [],
 }
 dump("src/levels/officeBlock.json", office)
 d = office

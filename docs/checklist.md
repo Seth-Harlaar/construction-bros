@@ -106,11 +106,11 @@ Progress tracker, grouped by area. Checked items are done and committed. Design 
 - [x] Small house (28 parts: door, windows, pitched roof, ridge beam)
 - [x] Two-storey house (59 parts: upper floor on heavy beams, a staircase to build up the front to an upstairs door)
 - [x] Watchtower (81 parts: three storeys of posts, decks and braces, lookout, roof and flag; three flights of stairs to build)
-- [x] Office block (88 parts: footings, two-storey steel frame with heavy main beams, precast slabs, glass front, cladding, sign, roof air-con; site scaffold)
+- [x] Office block (footings, two-storey steel frame with heavy main beams, precast slabs, glass front, cladding, sign, roof air-con; stairs to build)
 
 ## World & Art
 - [x] Terrain blocks in the level format (ramps, steps, ledges)
-- [x] Stairs as pieces to build (steps, walkways, landings), and terrain scaffold for the office site
+- [x] Stairs as pieces to build (steps, walkways, landings) on the levels that go up high; no scaffolding
 - [x] Levels can set where players spawn
 - [x] Sandbox terrain course: curb, stairs, ramp, platform, 1 / 1.5 / 2 / 2.5 m climbing blocks, balance beam
 - [ ] Material yard area separate from the build site

@@ -55,5 +55,6 @@ describe.each(LEVELS)("level $id", ({ data, test }) => {
     }
     run(sim, 3);
     expect(sim.progressSummary().snapped).toBe(data.slots.length);
-  });
+    // The big levels have over a hundred pieces to snap one at a time.
+  }, 30000);
 });

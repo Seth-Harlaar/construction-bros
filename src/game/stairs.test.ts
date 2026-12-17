@@ -63,11 +63,9 @@ describe("stairs", () => {
     expect(climb(built(watchtower), [-5.2, 5.85, 2.6], 0, 8)).toBeGreaterThan(8.2 - 0.2);
   });
 
-  it("Office Block: the scaffold goes from the ground to the roof", () => {
-    const sim = new Sim(officeBlock);
-    expect(climb(sim, [-5.55, 0, 10], 0, 8)).toBeGreaterThan(3.4 - 0.2);
+  it("Office Block: the built stairs go from the ground to the roof", () => {
+    expect(climb(built(officeBlock), [-5.55, 0, 10], 0, 8)).toBeGreaterThan(3.4 - 0.2);
     // Second flight: second lane, running +z (yaw π) from 3.4 m to 6.5 m.
-    const up = new Sim(officeBlock);
-    expect(climb(up, [-6.75, 3.65, -2.7], Math.PI, 8)).toBeGreaterThan(6.5 - 0.2);
+    expect(climb(built(officeBlock), [-6.75, 3.65, -2.7], Math.PI, 8)).toBeGreaterThan(6.5 - 0.2);
   });
 });
