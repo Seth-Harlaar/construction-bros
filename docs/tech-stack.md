@@ -51,7 +51,7 @@ Recommended stack for the design in [overview.md](overview.md). The game must be
 - **Clients**:
   - Send their inputs (movement, look, grab/release, actions) every tick.
   - Render other players and pieces by interpolating between snapshots, about 100 ms behind.
-- **Own-player prediction**: The local player's movement should be predicted on the client so controls feel responsive. Correct towards the host's position smoothly instead of snapping. Grabbed pieces stay fully host-driven. Some lag there suits the sloppy feel.
+- **Own-player prediction**: Each joiner simulates their own body locally, so moving, jumping, climbing and grabbing respond instantly, and sends its pose with their input every tick. The host's copy of that body follows the pose by setting the core parts' velocities (pelvis, spine, head, legs); the arms stay host-simulated so arm strength still decides what can be lifted. On the joiner, other players and pieces are kinematic bodies placed from snapshots (solid to bump into and climb, but not shoved). A loose piece only the joiner is holding is simulated locally too; one someone else also holds is pulled towards the host's version. Grips the host disagrees with for 0.5 s are let go. See `src/net/prediction.ts`.
 - **Bandwidth estimate**:
   - Each moving body costs about 20 bytes: an ID, a quantized position and a compressed rotation.
   - Only bodies that are awake get sent.

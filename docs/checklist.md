@@ -93,7 +93,7 @@ Progress tracker, grouped by area. Checked items are done and committed. Design 
 - [x] Reliable channel for lobby and round messages (piece states ride in the snapshots)
 - [x] Host can start over / go back to the lobby for everyone; joiners follow
 - [x] Name tags over other players
-- [ ] Client-side prediction of your own body (if joiner lag feels bad)
+- [x] Client-side prediction: joiners simulate their own body (and pieces only they carry); the host's copy follows their pose; everything else from snapshots
 - [ ] Late join with a full snapshot
 - [x] Handle players leaving (their ragdoll and holds are removed)
 - [ ] Host leaving ends the game for everyone (no host migration)

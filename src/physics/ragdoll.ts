@@ -196,6 +196,18 @@ const SHUFFLE_KNEE = 0.5;
 const GRAVITY = 9.81;
 
 const ARM_PARTS = new Set<PartName>(["upperArmL", "forearmL", "upperArmR", "forearmR"]);
+
+/**
+ * A joiner's own browser simulates their body so it reacts instantly, and the host makes its copy follow
+ * these parts. The arms stay with the host: its arm strength limits decide what can be lifted.
+ */
+export const FOLLOWED_PARTS: PartName[] = ["pelvis", "chest", "head", "thighL", "shinL", "thighR", "shinR"];
+/** Numbers per part in a pose: position xyz, rotation xyzw, velocity xyz, angular velocity xyz. */
+const POSE_STRIDE = 13;
+/** How quickly a followed part closes the gap to where it should be (per second). */
+const FOLLOW_GAIN = 12;
+/** Further apart than this (m), the copy jumps straight there instead of catching up. */
+const FOLLOW_SNAP_DISTANCE = 2;
 const UP = new THREE.Vector3(0, 1, 0);
 const DOWN = new THREE.Vector3(0, -1, 0);
 const X_AXIS = new THREE.Vector3(1, 0, 0);
@@ -801,6 +813,57 @@ export class Ragdoll {
     if (!hand.hold) return;
     this.world.removeImpulseJoint(hand.hold.joint, true);
     hand.hold = null;
+  }
+
+  /** The followed parts' poses and velocities (see FOLLOWED_PARTS), to send to the host. */
+  readPose(): number[] {
+    const out: number[] = [];
+    const r = (n: number) => Math.round(n * 1000) / 1000;
+    for (const name of FOLLOWED_PARTS) {
+      const body = this.part(name).body;
+      const p = body.translation();
+      const q = body.rotation();
+      const v = body.linvel();
+      const w = body.angvel();
+      out.push(r(p.x), r(p.y), r(p.z), r(q.x), r(q.y), r(q.z), r(q.w), r(v.x), r(v.y), r(v.z), r(w.x), r(w.y), r(w.z));
+    }
+    return out;
+  }
+
+  /**
+   * Make the followed parts track a pose from readPose by setting their velocities: they move as the
+   * joiner's own body did, but still push into (and are held back by) whatever's around them here. Call
+   * after control() and before world.step().
+   */
+  followPose(pose: number[]): void {
+    if (pose.length !== FOLLOWED_PARTS.length * POSE_STRIDE) return;
+    const pelvis = bodyPos(this.part("pelvis").body);
+    const gap = new THREE.Vector3(pose[0], pose[1], pose[2]).sub(pelvis);
+    if (gap.length() > FOLLOW_SNAP_DISTANCE) this.teleport(gap);
+
+    FOLLOWED_PARTS.forEach((name, i) => {
+      const o = i * POSE_STRIDE;
+      const body = this.part(name).body;
+      const target = new THREE.Vector3(pose[o], pose[o + 1], pose[o + 2]);
+      const v = target.sub(bodyPos(body)).multiplyScalar(FOLLOW_GAIN).add(new THREE.Vector3(pose[o + 7], pose[o + 8], pose[o + 9]));
+      body.setLinvel(v, true);
+      const error = new THREE.Quaternion(pose[o + 3], pose[o + 4], pose[o + 5], pose[o + 6]).multiply(bodyQuat(body).invert());
+      if (error.w < 0) error.set(-error.x, -error.y, -error.z, -error.w);
+      const w = Math.min(1, error.w);
+      const s = Math.sqrt(Math.max(0, 1 - w * w));
+      const turn = s < 1e-4 ? new THREE.Vector3() : new THREE.Vector3(error.x, error.y, error.z).multiplyScalar((2 * Math.acos(w) * FOLLOW_GAIN) / s);
+      body.setAngvel(turn.add(new THREE.Vector3(pose[o + 10], pose[o + 11], pose[o + 12])), true);
+    });
+  }
+
+  /** Move the whole body by an offset, stopping it dead. */
+  teleport(offset: THREE.Vector3): void {
+    for (const part of this.parts.values()) {
+      const p = part.body.translation();
+      part.body.setTranslation({ x: p.x + offset.x, y: p.y + offset.y, z: p.z + offset.z }, true);
+      part.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+      part.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    }
   }
 
   dispose(): void {

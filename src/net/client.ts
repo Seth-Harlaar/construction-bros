@@ -72,8 +72,8 @@ export class ClientSession {
     });
   }
 
-  sendInput(input: PlayerInput): void {
-    this.link.sendFast({ type: "input", round: this.round, input });
+  sendInput(input: PlayerInput, pose: number[]): void {
+    this.link.sendFast({ type: "input", round: this.round, input, pose });
   }
 
   leave(): void {

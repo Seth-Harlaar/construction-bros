@@ -66,6 +66,11 @@ export interface SimPlayer {
   /** Set when this player finishes locking or unlocking, so holding E doesn't immediately undo it. */
   interactSpent: boolean;
   /**
+   * On the host, a joiner's own pose (from Ragdoll.readPose) that their body here follows; their browser
+   * simulates their body itself so it reacts without lag. Null for the host's own player.
+   */
+  remotePose: number[] | null;
+  /**
    * On a client, which pieces the host says this player is holding. Clients don't simulate, so their
    * ragdolls have no real grips; null on the host.
    */
@@ -136,7 +141,11 @@ export class Sim {
   }
 
   addPlayer(id: string, spawn: THREE.Vector3, yaw = 0): SimPlayer {
-    const ragdoll = new Ragdoll(this.world, spawn, yaw, (body) => body.handle !== this.ground.handle);
+    // Neither the flat ground nor a loose piece is a climbing hold. (On a joiner's copy, loose pieces are
+    // moved by the host rather than by physics, so they'd otherwise look solid.)
+    const climbable = (body: RAPIER.RigidBody) =>
+      body.handle !== this.ground.handle && this.pieceByBody.get(body.handle)?.state !== "loose";
+    const ragdoll = new Ragdoll(this.world, spawn, yaw, climbable);
     for (const part of ragdoll.parts.values()) this.ownerByCollider.set(part.collider.handle, id);
     const player: SimPlayer = {
       id,
@@ -145,6 +154,7 @@ export class Sim {
       aim: null,
       aimPoint: new THREE.Vector3(),
       interactSpent: false,
+      remotePose: null,
       mirroredHeld: null,
     };
     this.players.set(id, player);
@@ -225,6 +235,7 @@ export class Sim {
     for (const player of this.players.values()) {
       this.updateAim(player);
       player.ragdoll.control(player.input, DT);
+      if (player.remotePose) player.ragdoll.followPose(player.remotePose);
     }
     this.updateLocking();
     this.updateSlides();
@@ -237,6 +248,19 @@ export class Sim {
     for (const player of this.players.values()) player.ragdoll.updateGrips(() => true);
     this.updateSnapping(this.carriers());
     this.tick++;
+  }
+
+  /**
+   * A joiner's step: only their own body moves by physics (everything else is placed from the host's
+   * snapshots, see net/prediction.ts), and no game rules run, since the host decides those.
+   */
+  stepPredicted(localId: string): void {
+    if (this.timeUp) return;
+    const player = this.players.get(localId);
+    if (player) player.ragdoll.control(player.input, DT);
+    this.world.step(this.eventQueue, this.hooks);
+    this.eventQueue.drainContactForceEvents(() => {});
+    player?.ragdoll.updateGrips(() => true);
   }
 
   /** Slots filled, and the completion score: locked pieces count fully, snapped ones half. */

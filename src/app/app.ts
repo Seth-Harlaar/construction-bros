@@ -106,6 +106,7 @@ export class App {
     const role: HostRole = {
       role: "host",
       inputs: host.inputs,
+      poses: host.poses,
       snapshot: (sim) => host.sendSnapshot(takeSnapshot(sim, round)),
     };
     this.launch(host.players, host.settings, HOST_PLAYER_ID, role, (game) => ({
@@ -172,7 +173,7 @@ export class App {
     const client = this.client!;
     await this.physicsReady;
     this.endGame();
-    const role: ClientRole = { role: "client", sendInput: (input) => client.sendInput(input) };
+    const role: ClientRole = { role: "client", sendInput: (input, pose) => client.sendInput(input, pose) };
     this.launch(players, settings, client.id, role, (game) => ({
       pause: [
         { label: "Resume", action: () => game.controls.lock(), primary: true },

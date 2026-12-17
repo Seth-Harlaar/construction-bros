@@ -97,7 +97,7 @@ describe("lobby", () => {
     expect(started).toBe(round);
     expect(alice.phase).toBe("playing");
 
-    alice.sendInput({ ...emptyInput(), moveZ: 1 });
+    alice.sendInput({ ...emptyInput(), moveZ: 1 }, []);
     expect(host.inputs.get(alice.id)?.moveZ).toBe(1);
 
     host.backToLobby();

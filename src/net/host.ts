@@ -19,6 +19,8 @@ export class HostSession {
   round = 0;
   /** Latest input from each joiner. */
   readonly inputs = new Map<string, PlayerInput>();
+  /** Latest pose of each joiner's body, which they simulate themselves. */
+  readonly poses = new Map<string, number[]>();
   /** Something about the room changed (someone joined or left, settings). */
   onChange: () => void = () => {};
   /** A player left mid-game. */
@@ -57,6 +59,7 @@ export class HostSession {
     this.round++;
     this.phase = "playing";
     this.inputs.clear();
+    this.poses.clear();
     this.broadcast({ type: "start", round: this.round, players: this.players, settings: this.settings });
     this.onChange();
     return this.round;
@@ -99,12 +102,14 @@ export class HostSession {
         this.onChange();
       } else if (message.type === "input" && id !== null && message.round === this.round) {
         this.inputs.set(id, message.input);
+        this.poses.set(id, message.pose);
       }
     };
     link.onClose = () => {
       if (id === null) return;
       this.links.delete(id);
       this.inputs.delete(id);
+      this.poses.delete(id);
       const index = this.players.findIndex((p) => p.id === id);
       if (index >= 0) this.players.splice(index, 1);
       if (this.phase === "playing") this.onPlayerLeft(id);

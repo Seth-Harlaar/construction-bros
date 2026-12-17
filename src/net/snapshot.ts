@@ -99,20 +99,33 @@ const posB = new THREE.Vector3();
 const rotA = new THREE.Quaternion();
 const rotB = new THREE.Quaternion();
 
-/** Put a body at the blend of two poses, t of the way from a to b. */
-function blendPose(body: RAPIER.RigidBody, a: number[], b: number[], offset: number, t: number): void {
-  posA.fromArray(a, offset).lerp(posB.fromArray(b, offset), t);
-  rotA.fromArray(a, offset + 3).slerp(rotB.fromArray(b, offset + 3), t);
-  body.setTranslation(posA, false);
-  body.setRotation(rotA, false);
+/** The pose t of the way from a to b, read from flattened arrays at an offset. */
+export function blendPose(
+  a: number[],
+  b: number[],
+  offset: number,
+  t: number,
+  out = { position: new THREE.Vector3(), rotation: new THREE.Quaternion() },
+): { position: THREE.Vector3; rotation: THREE.Quaternion } {
+  out.position.copy(posA.fromArray(a, offset).lerp(posB.fromArray(b, offset), t));
+  out.rotation.copy(rotA.fromArray(a, offset + 3).slerp(rotB.fromArray(b, offset + 3), t));
+  return out;
+}
+
+const blended = { position: new THREE.Vector3(), rotation: new THREE.Quaternion() };
+
+function placeBody(body: RAPIER.RigidBody, a: number[], b: number[], offset: number, t: number): void {
+  blendPose(a, b, offset, t, blended);
+  body.setTranslation(blended.position, false);
+  body.setRotation(blended.rotation, false);
 }
 
 /**
- * Pose a joiner's Sim t of the way from snapshot a to b (the same snapshot twice is fine). Everything that
- * isn't motion (who holds what, piece states, the clock) comes from b. Changes to piece states are
- * recorded as Sim events, so snaps and locks flash just like on the host.
+ * Copy everything that isn't motion from a snapshot into a joiner's Sim: who holds and aims at what,
+ * piece states and the clock. Changes to piece states are recorded as Sim events, so snaps and locks
+ * flash just like on the host. Players the host no longer has are removed.
  */
-export function applySnapshot(sim: Sim, a: Snapshot, b: Snapshot, t: number): void {
+export function applySnapshotState(sim: Sim, b: Snapshot): void {
   const pieces = [...sim.pieces.values()];
   const slotIds = [...sim.slots.keys()];
   sim.tick = b.tick;
@@ -120,7 +133,6 @@ export function applySnapshot(sim: Sim, a: Snapshot, b: Snapshot, t: number): vo
   b.pieces.forEach((snap, i) => {
     const piece = pieces[i];
     if (!piece) return;
-    blendPose(piece.body, a.pieces[i]?.pose ?? snap.pose, snap.pose, 0, t);
     const state = STATE_CODES[snap.state];
     const slotId = snap.slot >= 0 ? slotIds[snap.slot] : null;
     const event = stateChange(piece.id, piece.state, state, piece.slotId ?? slotId);
@@ -135,18 +147,39 @@ export function applySnapshot(sim: Sim, a: Snapshot, b: Snapshot, t: number): vo
     const player = sim.players.get(snap.id);
     if (!player) continue;
     present.add(snap.id);
-    const from = a.players.find((p) => p.id === snap.id)?.parts ?? snap.parts;
-    let offset = 0;
-    for (const part of player.ragdoll.parts.values()) {
-      blendPose(part.body, from, snap.parts, offset, t);
-      offset += 7;
-    }
     const aimed = snap.aim >= 0 ? pieces[snap.aim] : undefined;
     player.aim = aimed ? { piece: aimed, point: aimed.position() } : null;
     player.mirroredHeld = snap.held.map((i) => pieces[i]).filter((p) => p !== undefined);
   }
-  // Players the host no longer has have left.
   for (const id of [...sim.players.keys()]) if (!present.has(id)) sim.removePlayer(id);
+}
+
+/** A player's part poses in a snapshot pair (falling back to b if they weren't in a). */
+export function playerParts(a: Snapshot, b: Snapshot, id: string): { from: number[]; to: number[] } | null {
+  const to = b.players.find((p) => p.id === id)?.parts;
+  if (!to) return null;
+  return { from: a.players.find((p) => p.id === id)?.parts ?? to, to };
+}
+
+/**
+ * Pose a Sim exactly as the host had it, t of the way from snapshot a to b (the same snapshot twice is
+ * fine), state included. Joiners use Predictor instead, which leaves their own body to their own physics.
+ */
+export function applySnapshot(sim: Sim, a: Snapshot, b: Snapshot, t: number): void {
+  const pieces = [...sim.pieces.values()];
+  b.pieces.forEach((snap, i) => {
+    if (pieces[i]) placeBody(pieces[i].body, a.pieces[i]?.pose ?? snap.pose, snap.pose, 0, t);
+  });
+  for (const player of sim.players.values()) {
+    const parts = playerParts(a, b, player.id);
+    if (!parts) continue;
+    let offset = 0;
+    for (const part of player.ragdoll.parts.values()) {
+      placeBody(part.body, parts.from, parts.to, offset, t);
+      offset += 7;
+    }
+  }
+  applySnapshotState(sim, b);
 }
 
 function stateChange(pieceId: string, before: PieceState, after: PieceState, slotId: string | null): SimEvent | null {

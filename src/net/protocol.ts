@@ -50,7 +50,8 @@ export type Phase = "lobby" | "playing";
 /** Joiner → host. */
 export type ClientMessage =
   | { type: "hello"; name: string; character: string }
-  | { type: "input"; round: number; input: PlayerInput };
+  /** Sent every tick: what the joiner is pressing, and their body's pose (they simulate it themselves). */
+  | { type: "input"; round: number; input: PlayerInput; pose: number[] };
 
 /** Host → joiner. */
 export type HostMessage =

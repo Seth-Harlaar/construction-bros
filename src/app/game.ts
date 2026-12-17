@@ -4,7 +4,8 @@ import type { PlayerInput } from "../game/input";
 import type { LevelData } from "../game/level";
 import { DT, Sim } from "../game/sim";
 import type { PlayerInfo } from "../net/protocol";
-import { applySnapshot, SNAPSHOT_EVERY_TICKS, SnapshotBuffer, type Snapshot } from "../net/snapshot";
+import { Predictor } from "../net/prediction";
+import { SNAPSHOT_EVERY_TICKS, SnapshotBuffer, type Snapshot } from "../net/snapshot";
 import { loadCharacterModel } from "../render/character";
 import { GameView } from "../render/view";
 import { Controls } from "../ui/controls";
@@ -33,14 +34,19 @@ export interface HostRole {
   role: "host";
   /** Latest input from each joiner, by player id. */
   inputs: Map<string, PlayerInput>;
+  /** Latest pose of each joiner's body, which their bodies here follow. */
+  poses: Map<string, number[]>;
   /** Called every few ticks with the Sim, to send a snapshot. */
   snapshot: (sim: Sim) => void;
 }
 
-/** A joiner only sends inputs and draws the host's snapshots (pushed in with receiveSnapshot). */
+/**
+ * A joiner simulates only their own body (see net/prediction.ts), sends their inputs and pose, and draws
+ * everything else from the host's snapshots (pushed in with receiveSnapshot).
+ */
 export interface ClientRole {
   role: "client";
-  sendInput: (input: PlayerInput) => void;
+  sendInput: (input: PlayerInput, pose: number[]) => void;
 }
 
 /** One round being played: the Sim, the 3D view, controls and HUD, and the loop that drives them. */
@@ -51,6 +57,7 @@ export class Game {
   private readonly hud: Hud;
   private readonly crosshair: HTMLDivElement;
   private readonly snapshots = new SnapshotBuffer();
+  private readonly predictor: Predictor | null = null;
   private disposed = false;
   /** Ticks run, counted here rather than from the Sim, whose clock stops when time's up. */
   private ticks = 0;
@@ -62,6 +69,7 @@ export class Game {
     const { players, localId } = config;
     this.sim = new Sim(config.level, { timeLimit: config.timeLimit });
     players.forEach((p, i) => this.sim.addPlayer(p.id, spawnPoint(i, players.length)));
+    if (role.role === "client") this.predictor = new Predictor(this.sim, localId);
 
     this.crosshair = document.createElement("div");
     this.crosshair.id = "crosshair";
@@ -73,19 +81,19 @@ export class Game {
     this.hud = new Hud(this.sim, localId, () => this.controls.locked, config.menus(this));
     this.loadCharacters(players);
 
-    // Fixed-step simulation (or input sending, for a joiner), drawn as fast as the browser allows.
+    // Fixed-step simulation, drawn as fast as the browser allows.
     let last = performance.now();
     let accumulator = 0;
     this.view.renderer.setAnimationLoop((now) => {
       accumulator = Math.min(accumulator + (now - last) / 1000, 0.25);
       last = now;
+      if (this.predictor) {
+        const at = this.snapshots.sample(now);
+        if (at) this.predictor.setSnapshots(at.a, at.b, at.t);
+      }
       while (accumulator >= DT) {
         this.tick(localId);
         accumulator -= DT;
-      }
-      if (this.role.role === "client") {
-        const at = this.snapshots.sample(now);
-        if (at) applySnapshot(this.sim, at.a, at.b, at.t);
       }
       this.view.handleEvents(this.sim.drainEvents());
       this.view.render();
@@ -114,13 +122,19 @@ export class Game {
 
   private tick(localId: string): void {
     const input = this.controls.sample();
-    // A joiner's own copy only uses this for the camera.
     this.sim.setInput(localId, input);
-    if (this.role.role === "client") {
-      this.role.sendInput(input);
+    if (this.predictor && this.role.role === "client") {
+      this.predictor.tick();
+      const self = this.sim.players.get(localId);
+      if (self) this.role.sendInput(input, self.ragdoll.readPose());
       return;
     }
+    if (this.role.role === "client") return;
     for (const [id, remote] of this.role.inputs) this.sim.setInput(id, remote);
+    for (const [id, pose] of this.role.poses) {
+      const player = this.sim.players.get(id);
+      if (player) player.remotePose = pose;
+    }
     this.sim.step();
     // Keep sending after time's up too, so everyone hears that it is.
     if (++this.ticks % SNAPSHOT_EVERY_TICKS === 0) this.role.snapshot(this.sim);
